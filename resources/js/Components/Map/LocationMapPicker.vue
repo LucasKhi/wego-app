@@ -33,7 +33,7 @@ const props = defineProps({
     },
     markerColor: {
         type: String,
-        default: '#0F766E',
+        default: '#5B2D8E',
     },
 });
 
@@ -52,7 +52,7 @@ function buildPinIcon(color, labelText = '') {
             display:flex;align-items:center;justify-content:center;
             width:28px;height:28px;border-radius:9999px;
             background:${color};border:3px solid #ffffff;
-            box-shadow:0 4px 10px rgba(15,23,42,0.28);
+            box-shadow:0 4px 10px rgba(36,26,56,0.28);
             color:#ffffff;font-size:11px;font-weight:700;
         ">${labelText}</div>`,
         iconSize: [28, 28],
@@ -77,9 +77,9 @@ function syncLayers() {
             [props.privacyCircleCenter.lat, props.privacyCircleCenter.lng],
             {
                 radius: props.privacyCircleCenter.radiusMeters ?? 400,
-                color: '#0F766E',
-                fillColor: '#14B8A6',
-                fillOpacity: 0.16,
+                color: '#5B2D8E',
+                fillColor: '#5B2D8E',
+                fillOpacity: 0.14,
                 weight: 1.5,
                 dashArray: '4 4',
             },
@@ -95,7 +95,7 @@ function syncLayers() {
         secondaryMarker = L.marker(
             [props.secondaryPoint.lat, props.secondaryPoint.lng],
             {
-                icon: buildPinIcon(props.secondaryPoint.color ?? '#0284C7', 'D'),
+                icon: buildPinIcon(props.secondaryPoint.color ?? '#3FAE49', 'D'),
             },
         )
             .addTo(map)

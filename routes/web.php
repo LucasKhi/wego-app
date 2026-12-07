@@ -18,6 +18,10 @@ Route::get('/', function () {
     ]);
 })->name('welcome');
 
+Route::get('/design-system', function () {
+    return Inertia::render('DesignSystem/Showcase');
+})->name('design-system');
+
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/dashboard', function () {
         return redirect()->route('routines.index');

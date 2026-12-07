@@ -1,0 +1,10 @@
+export { default as WeGoAvatar } from './WeGoAvatar.vue';
+export { default as WeGoBadgeStatus } from './WeGoBadgeStatus.vue';
+export { default as WeGoButton } from './WeGoButton.vue';
+export { default as WeGoCardPessoa } from './WeGoCardPessoa.vue';
+export { default as WeGoCardTrajeto } from './WeGoCardTrajeto.vue';
+export { default as WeGoChipDay } from './WeGoChipDay.vue';
+export { default as WeGoInfoBanner } from './WeGoInfoBanner.vue';
+export { default as WeGoInput } from './WeGoInput.vue';
+export { default as WeGoLogo } from './WeGoLogo.vue';
+export { default as WeGoTabBar } from './WeGoTabBar.vue';
