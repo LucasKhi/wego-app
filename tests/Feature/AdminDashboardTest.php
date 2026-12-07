@@ -12,6 +12,7 @@ use App\Models\Routine;
 use App\Models\User;
 use App\Support\AppRoutes;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -266,5 +267,33 @@ class AdminDashboardTest extends TestCase
                 ->has('routines', 1)
                 ->where('routines.0.is_active', false)
             );
+    }
+
+    public function test_user_role_cast_resiliently_reads_legacy_and_lowercase_roles_without_value_error(): void
+    {
+        $legacyAdmin = User::factory()->create();
+        $legacyDriver = User::factory()->create();
+        $legacyClient = User::factory()->create();
+
+        DB::table('users')->where('id', $legacyAdmin->id)->update(['role' => 'admin']);
+        DB::table('users')->where('id', $legacyDriver->id)->update(['role' => 'driver']);
+        DB::table('users')->where('id', $legacyClient->id)->update(['role' => 'client']);
+
+        $reloadedAdmin = User::query()->findOrFail($legacyAdmin->id);
+        $reloadedDriver = User::query()->findOrFail($legacyDriver->id);
+        $reloadedClient = User::query()->findOrFail($legacyClient->id);
+
+        $this->assertSame(UserRole::ADMIN, $reloadedAdmin->role);
+        $this->assertTrue($reloadedAdmin->isAdmin());
+        $this->assertSame(UserRole::USER, $reloadedDriver->role);
+        $this->assertSame(UserRole::USER, $reloadedClient->role);
+
+        $this->actingAs($reloadedAdmin)
+            ->get(AppRoutes::WELCOME)
+            ->assertOk();
+
+        $this->actingAs($reloadedAdmin)
+            ->get(AppRoutes::ADMIN_DASHBOARD)
+            ->assertOk();
     }
 }

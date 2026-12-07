@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\UserRole;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -13,21 +14,17 @@ return new class extends Migration
             return;
         }
 
-        // Normaliza registros em minúsculas ou variantes de ADMIN para 'ADMIN'
+        // Normaliza explicitamente com LOWER(role) para garantir conversão mesmo em collations case-insensitive (MySQL)
         DB::table('users')
-            ->whereRaw("UPPER(COALESCE(role, '')) = 'ADMIN'")
-            ->update(['role' => 'ADMIN']);
+            ->whereRaw('LOWER(role) = ?', ['admin'])
+            ->update(['role' => UserRole::ADMIN->value]);
 
-        // Converte papéis legados (driver, passenger, both ou qualquer valor != 'ADMIN') para 'USER'
         DB::table('users')
-            ->where(function ($query): void {
-                $query->whereNull('role')
-                    ->orWhere('role', '!=', 'ADMIN');
-            })
-            ->update(['role' => 'USER']);
+            ->whereRaw('LOWER(role) != ? OR role IS NULL', ['admin'])
+            ->update(['role' => UserRole::USER->value]);
 
         Schema::table('users', function (Blueprint $table): void {
-            $table->string('role', 20)->default('USER')->change();
+            $table->string('role', 20)->default(UserRole::USER->value)->change();
         });
     }
 
@@ -42,7 +39,7 @@ return new class extends Migration
         });
 
         DB::table('users')
-            ->where('role', 'USER')
+            ->whereRaw('LOWER(role) = ?', ['user'])
             ->update(['role' => 'both']);
     }
 };

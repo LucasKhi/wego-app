@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\UserRoleCast;
 use App\Enums\UserRole;
 use App\Services\EmailVerificationCodeService;
 use Database\Factories\UserFactory;
@@ -52,7 +53,7 @@ class User extends Authenticatable implements MustVerifyEmail
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
-            'role' => UserRole::class,
+            'role' => UserRoleCast::class,
             'is_verified' => 'boolean',
             'rating_avg' => 'float',
             'trips_count' => 'integer',

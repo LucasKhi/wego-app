@@ -30,6 +30,17 @@ enum UserRole: string
         return true;
     }
 
+    public static function fromLegacy(self|string|null $value): self
+    {
+        if ($value instanceof self) {
+            return $value;
+        }
+
+        $normalized = strtoupper(trim((string) $value));
+
+        return $normalized === self::ADMIN->value ? self::ADMIN : self::USER;
+    }
+
     /**
      * @return list<string>
      */
