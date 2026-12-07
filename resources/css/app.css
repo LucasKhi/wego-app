@@ -1,3 +1,61 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+    :root {
+        --wego-primary: #5B2D8E;
+        --wego-primary-deep: #3E1F66;
+        --wego-primary-tint: #F4F0FA;
+
+        --wego-accent: #3FAE49;
+        --wego-accent-deep: #2E7D32;
+        --wego-accent-tint: #E9F6EA;
+
+        --wego-warn: #B45309;
+        --wego-warn-tint: #FEF3C7;
+
+        --wego-danger: #B3261E;
+        --wego-danger-tint: #FDECEA;
+
+        --wego-bg: #FFFFFF;
+        --wego-surface: #F7F5FB;
+        --wego-line: #E7E2F0;
+
+        --wego-text: #241A38;
+        --wego-text-soft: #6E6584;
+    }
+
+    html {
+        font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
+        color: var(--wego-text);
+        background-color: var(--wego-bg);
+        -webkit-tap-highlight-color: transparent;
+    }
+}
+
+@layer components {
+    .wego-display {
+        @apply font-display text-wego-display tracking-tight text-ink;
+    }
+
+    .wego-title {
+        @apply font-display text-wego-title tracking-tight text-ink;
+    }
+
+    .wego-body {
+        @apply font-body text-wego-body text-ink;
+    }
+
+    .wego-support {
+        @apply font-body text-wego-support text-ink-soft;
+    }
+
+    .wego-label {
+        @apply font-body text-wego-label text-ink-soft;
+    }
+
+    .wego-hero-gradient {
+        background: linear-gradient(135deg, #5B2D8E 0%, #3E1F66 100%);
+    }
+}

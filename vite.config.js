@@ -27,8 +27,8 @@ export default defineConfig({
                 short_name: 'WeGo',
                 description:
                     'Compartilhe trajetos recorrentes com transparência, segurança e rateio solidário.',
-                theme_color: '#0F766E',
-                background_color: '#F8FAFC',
+                theme_color: '#5B2D8E',
+                background_color: '#FFFFFF',
                 display: 'standalone',
                 orientation: 'portrait',
                 start_url: '/routines',
