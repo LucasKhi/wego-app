@@ -4,8 +4,16 @@ import { computed } from 'vue';
 const props = defineProps({
     variant: {
         type: String,
-        default: 'primary', // primary | secondary | dashed | danger | ghost
-        validator: (value) => ['primary', 'secondary', 'dashed', 'danger', 'ghost'].includes(value),
+        default: 'primary', // primary | secondary | dashed | danger | ghost | accent | glass
+        validator: (value) =>
+            ['primary', 'secondary', 'dashed', 'danger', 'ghost', 'accent', 'glass'].includes(
+                value,
+            ),
+    },
+    size: {
+        type: String,
+        default: 'md', // sm (44px) | md (48px) | lg (52px)
+        validator: (value) => ['sm', 'md', 'lg'].includes(value),
     },
     type: {
         type: String,
@@ -25,19 +33,35 @@ const props = defineProps({
     },
 });
 
+const sizeClasses = computed(() => {
+    switch (props.size) {
+        case 'sm':
+            return 'min-h-[44px] px-4 text-sm';
+        case 'lg':
+            return 'min-h-[52px] px-7 text-base';
+        case 'md':
+        default:
+            return 'min-h-[48px] px-6 text-wego-button';
+    }
+});
+
 const variantClasses = computed(() => {
     switch (props.variant) {
         case 'secondary':
-            return 'h-[46px] border-[1.5px] border-primary bg-wego-bg text-primary hover:bg-primary-tint hover:border-primary-deep active:scale-[0.99] focus-visible:ring-primary/45';
+            return 'border-[1.5px] border-primary/80 bg-white/95 text-primary-deep hover:bg-pastel-lavender hover:border-primary active:scale-[0.985] focus-visible:ring-primary/50';
         case 'dashed':
-            return 'h-[46px] border-[1.5px] border-dashed border-primary/40 bg-wego-bg text-primary hover:border-primary hover:bg-primary-tint/70 active:scale-[0.99] focus-visible:ring-primary/45';
+            return 'border-[1.5px] border-dashed border-primary/45 bg-white/90 text-primary-deep hover:border-primary hover:bg-pastel-lavender/70 active:scale-[0.985] focus-visible:ring-primary/50';
         case 'danger':
-            return 'h-[46px] border border-danger/30 bg-danger-tint text-danger hover:bg-danger hover:text-white hover:border-danger active:scale-[0.99] focus-visible:ring-danger/50';
+            return 'border border-danger/30 bg-pastel-rose text-danger hover:bg-danger hover:text-white hover:border-danger active:scale-[0.985] focus-visible:ring-danger/50';
         case 'ghost':
-            return 'h-10 bg-transparent text-primary hover:bg-primary-tint hover:text-primary-deep active:scale-[0.99] focus-visible:ring-primary/45';
+            return 'bg-transparent text-primary-deep hover:bg-pastel-lavender/80 active:scale-[0.985] focus-visible:ring-primary/50';
+        case 'accent':
+            return 'bg-accent-deep text-white shadow-wego-card hover:bg-accent active:scale-[0.985] focus-visible:ring-accent-deep/50';
+        case 'glass':
+            return 'wego-glass-pill text-ink hover:border-primary/40 hover:text-primary-deep active:scale-[0.985] focus-visible:ring-primary/50';
         case 'primary':
         default:
-            return 'h-12 bg-primary text-white shadow-wego-card hover:bg-primary-deep hover:shadow-md active:scale-[0.99] focus-visible:ring-primary/50';
+            return 'bg-primary text-white shadow-wego-card hover:bg-primary-deep hover:shadow-md active:scale-[0.985] focus-visible:ring-primary/50';
     }
 });
 </script>
@@ -47,8 +71,8 @@ const variantClasses = computed(() => {
         :type="type"
         :disabled="disabled || loading"
         :aria-busy="loading || undefined"
-        class="inline-flex items-center justify-center gap-2 rounded-wego-btn px-6 font-body text-wego-button transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-55"
-        :class="[variantClasses, block ? 'w-full' : '']"
+        class="inline-flex touch-manipulation items-center justify-center gap-2 rounded-wego-btn font-body font-semibold transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-55"
+        :class="[sizeClasses, variantClasses, block ? 'w-full' : '']"
     >
         <span
             v-if="loading"

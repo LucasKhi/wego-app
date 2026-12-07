@@ -26,6 +26,22 @@ const props = defineProps({
         type: String,
         default: '',
     },
+    inputmode: {
+        type: String,
+        default: undefined,
+    },
+    autocomplete: {
+        type: String,
+        default: undefined,
+    },
+    required: {
+        type: Boolean,
+        default: false,
+    },
+    disabled: {
+        type: Boolean,
+        default: false,
+    },
     error: {
         type: String,
         default: '',
@@ -61,29 +77,34 @@ const describedById = computed(() => {
 
 const fieldStateClasses = computed(() =>
     props.error
-        ? 'border-danger bg-danger-tint/20 focus:border-danger focus-visible:ring-danger/30'
-        : 'border-line hover:border-primary/40 focus:border-primary focus-visible:ring-primary/25',
+        ? 'border-danger bg-pastel-rose/35 focus:border-danger focus-visible:ring-danger/30'
+        : 'border-line bg-white/95 hover:border-primary/45 focus:border-primary focus:bg-white focus-visible:ring-primary/25',
 );
 </script>
 
 <template>
-    <div class="flex flex-col gap-1.5">
-        <label v-if="label" :for="id" class="font-body text-xs font-semibold text-ink">
+    <div class="flex min-w-0 flex-col gap-1.5">
+        <label v-if="label" :for="id" class="font-body text-wego-label font-semibold text-ink">
             {{ label }}
+            <span v-if="required" class="ml-0.5 text-danger" aria-hidden="true">*</span>
         </label>
 
-        <div class="relative">
+        <div class="relative min-w-0">
             <textarea
                 v-if="multiline"
                 :id="id"
                 :rows="rows"
                 :value="modelValue"
                 :placeholder="placeholder"
+                :inputmode="inputmode"
+                :autocomplete="autocomplete"
+                :required="required"
+                :disabled="disabled"
                 :aria-invalid="error ? 'true' : undefined"
                 :aria-describedby="describedById"
                 v-bind="$attrs"
                 @input="$emit('update:modelValue', $event.target.value)"
-                class="w-full rounded-wego-input border bg-surface px-3.5 py-[12px] font-body text-wego-body text-ink placeholder:text-ink-soft/80 transition-colors duration-150 focus:bg-wego-bg focus:outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:bg-surface/60 disabled:opacity-65"
+                class="min-h-[96px] w-full rounded-wego-input border px-4 py-3 font-body text-base text-ink placeholder:text-ink-soft/75 transition-colors duration-150 focus:outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:bg-surface disabled:opacity-70"
                 :class="fieldStateClasses"
             />
 
@@ -93,11 +114,15 @@ const fieldStateClasses = computed(() =>
                 :type="type"
                 :value="modelValue"
                 :placeholder="placeholder"
+                :inputmode="inputmode"
+                :autocomplete="autocomplete"
+                :required="required"
+                :disabled="disabled"
                 :aria-invalid="error ? 'true' : undefined"
                 :aria-describedby="describedById"
                 v-bind="$attrs"
                 @input="$emit('update:modelValue', $event.target.value)"
-                class="h-[44px] w-full rounded-wego-input border bg-surface px-3.5 py-2.5 font-body text-wego-body text-ink placeholder:text-ink-soft/80 transition-colors duration-150 focus:bg-wego-bg focus:outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:bg-surface/60 disabled:opacity-65"
+                class="min-h-[48px] w-full rounded-wego-input border px-4 py-2.5 font-body text-base text-ink placeholder:text-ink-soft/75 transition-colors duration-150 focus:outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:bg-surface disabled:opacity-70"
                 :class="fieldStateClasses"
             />
         </div>

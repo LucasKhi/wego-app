@@ -61,23 +61,28 @@ const toggleDay = (dayValue) => {
 </script>
 
 <template>
-    <div class="flex flex-wrap gap-1.5">
+    <div class="flex flex-wrap gap-2" :role="selectable ? 'group' : undefined">
         <button
             v-for="opt in options"
             :key="opt.value"
             type="button"
             :disabled="!selectable || !isAllowed(opt.value)"
+            :aria-pressed="selectable ? isSelected(opt.value) : undefined"
             @click="toggleDay(opt.value)"
-            class="rounded-full font-semibold transition-all"
+            class="inline-flex touch-manipulation items-center justify-center rounded-full border font-body font-semibold leading-none transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
             :class="[
-                compact ? 'px-2 py-0.5 text-[11px]' : 'px-3 py-1.5 text-xs',
+                selectable
+                    ? 'min-h-[44px] min-w-[44px] px-3.5 py-2 text-sm'
+                    : compact
+                      ? 'min-h-[26px] px-2.5 py-1 text-xs'
+                      : 'min-h-[32px] px-3 py-1.5 text-xs',
                 isSelected(opt.value)
-                    ? 'bg-teal-700 text-white shadow-sm'
+                    ? 'border-primary bg-primary text-white shadow-wego-card'
                     : isAllowed(opt.value)
-                      ? 'bg-slate-100 text-slate-600'
-                      : 'bg-slate-50 text-slate-300 line-through',
+                      ? 'border-line bg-pastel-lavender/65 text-ink hover:border-primary/40 hover:bg-pastel-lavender'
+                      : 'border-line/70 bg-surface text-ink-soft/60 line-through opacity-65',
                 selectable && isAllowed(opt.value)
-                    ? 'cursor-pointer hover:ring-2 hover:ring-teal-200 active:scale-95'
+                    ? 'cursor-pointer active:scale-95'
                     : 'cursor-default',
             ]"
         >

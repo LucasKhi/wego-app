@@ -1,5 +1,6 @@
 <script setup>
 import L from 'leaflet';
+import { Crosshair, MapPin } from 'lucide-vue-next';
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 const props = defineProps({
@@ -25,7 +26,7 @@ const props = defineProps({
     },
     heightClass: {
         type: String,
-        default: 'h-56',
+        default: 'h-64 sm:h-80',
     },
     markerLabel: {
         type: String,
@@ -34,6 +35,10 @@ const props = defineProps({
     markerColor: {
         type: String,
         default: '#5B2D8E',
+    },
+    ariaLabel: {
+        type: String,
+        default: 'Mapa interativo de seleção de trajeto',
     },
 });
 
@@ -50,13 +55,14 @@ function buildPinIcon(color, labelText = '') {
         className: 'wego-leaflet-pin',
         html: `<div style="
             display:flex;align-items:center;justify-content:center;
-            width:28px;height:28px;border-radius:9999px;
+            width:32px;height:32px;border-radius:9999px;
             background:${color};border:3px solid #ffffff;
-            box-shadow:0 4px 10px rgba(36,26,56,0.28);
-            color:#ffffff;font-size:11px;font-weight:700;
+            box-shadow:0 4px 12px rgba(36,26,56,0.28);
+            color:#ffffff;font-size:12px;font-weight:800;
+            font-family:Inter,sans-serif;
         ">${labelText}</div>`,
-        iconSize: [28, 28],
-        iconAnchor: [14, 14],
+        iconSize: [32, 32],
+        iconAnchor: [16, 16],
     });
 }
 
@@ -65,6 +71,8 @@ function syncLayers() {
 
     if (primaryMarker) {
         primaryMarker.setLatLng([props.lat, props.lng]);
+        primaryMarker.setIcon(buildPinIcon(props.markerColor, 'P'));
+        primaryMarker.bindPopup(props.markerLabel);
     }
 
     if (privacyCircle) {
@@ -95,12 +103,27 @@ function syncLayers() {
         secondaryMarker = L.marker(
             [props.secondaryPoint.lat, props.secondaryPoint.lng],
             {
-                icon: buildPinIcon(props.secondaryPoint.color ?? '#3FAE49', 'D'),
+                icon: buildPinIcon(props.secondaryPoint.color ?? '#1E5B94', 'D'),
             },
         )
             .addTo(map)
             .bindPopup(props.secondaryPoint.label ?? 'Destino');
     }
+}
+
+function recenterMap() {
+    if (!map) return;
+
+    if (props.secondaryPoint) {
+        const bounds = L.latLngBounds(
+            [props.lat, props.lng],
+            [props.secondaryPoint.lat, props.secondaryPoint.lng],
+        );
+        map.fitBounds(bounds.pad(0.25));
+        return;
+    }
+
+    map.setView([props.lat, props.lng], Math.max(map.getZoom(), 13), { animate: true });
 }
 
 onMounted(() => {
@@ -157,7 +180,14 @@ onMounted(() => {
 });
 
 watch(
-    () => [props.lat, props.lng, props.secondaryPoint, props.privacyCircleCenter],
+    () => [
+        props.lat,
+        props.lng,
+        props.markerColor,
+        props.markerLabel,
+        props.secondaryPoint,
+        props.privacyCircleCenter,
+    ],
     () => {
         if (!map) return;
         syncLayers();
@@ -177,13 +207,38 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <div class="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 shadow-inner">
-        <div ref="mapEl" :class="['w-full z-0', heightClass]" />
+    <div class="space-y-2">
         <div
-            v-if="interactive"
-            class="pointer-events-none absolute bottom-2 left-2 z-[400] rounded-full bg-slate-900/80 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur"
+            role="region"
+            :aria-label="ariaLabel"
+            class="relative overflow-hidden rounded-wego-card border border-line bg-surface shadow-wego-card"
         >
-            Toque no mapa ou arraste o pino
+            <div ref="mapEl" :class="['z-0 w-full', heightClass]" />
+
+            <!-- Floating subtle liquid-glass recenter control (>= 44x44 touch target) -->
+            <button
+                type="button"
+                @click="recenterMap"
+                aria-label="Centralizar mapa no ponto selecionado"
+                title="Centralizar mapa"
+                class="wego-glass-pill absolute right-3 top-3 z-[400] inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-2xl text-ink transition hover:border-primary/40 hover:text-primary-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+            >
+                <Crosshair class="h-5 w-5" :stroke-width="2" aria-hidden="true" />
+            </button>
+
+            <!-- Touch instruction badge -->
+            <div
+                v-if="interactive"
+                class="wego-glass-surface pointer-events-none absolute bottom-3 left-3 right-14 z-[400] inline-flex max-w-fit items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-ink sm:right-auto"
+            >
+                <MapPin class="h-3.5 w-3.5 shrink-0 text-primary" :stroke-width="2" aria-hidden="true" />
+                <span class="truncate">Toque no mapa ou arraste o pino</span>
+            </div>
         </div>
+
+        <p v-if="interactive" class="wego-support text-xs">
+            Dica de acessibilidade: você pode ajustar o ponto tocando no mapa, usando os atalhos de
+            região ou digitando a referência nos campos abaixo.
+        </p>
     </div>
 </template>

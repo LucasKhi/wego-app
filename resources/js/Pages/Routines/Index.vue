@@ -1,5 +1,8 @@
 <script setup>
 import DayChips from '@/Components/DayChips.vue';
+import WeGoBadgeStatus from '@/Components/DesignSystem/WeGoBadgeStatus.vue';
+import WeGoButton from '@/Components/DesignSystem/WeGoButton.vue';
+import WeGoInfoBanner from '@/Components/DesignSystem/WeGoInfoBanner.vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import {
@@ -65,185 +68,207 @@ function removeRoutine(routine) {
         <template #header-action>
             <Link
                 :href="route('routines.create')"
-                class="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 active:scale-95"
+                class="inline-flex min-h-[44px] touch-manipulation items-center gap-1.5 rounded-wego-btn bg-primary px-3.5 py-2 text-xs font-semibold text-white shadow-wego-card transition hover:bg-primary-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas active:scale-[0.985]"
             >
-                <Plus class="h-4 w-4" />
+                <Plus class="h-4 w-4 shrink-0" :stroke-width="2.2" aria-hidden="true" />
                 <span>Nova rotina</span>
             </Link>
         </template>
 
-        <section class="space-y-4">
+        <section class="space-y-5">
             <!-- Section Intro -->
-            <div class="flex flex-wrap items-end justify-between gap-3">
-                <div>
-                    <h1 class="text-xl font-bold tracking-tight text-slate-900">Minhas Rotinas</h1>
-                    <p class="mt-0.5 text-xs text-slate-600">
-                        Cadastre seus trajetos recorrentes para oferecer ou pedir caronas na mesma
+            <header class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                <div class="min-w-0">
+                    <h1 class="wego-display">Minhas Rotinas</h1>
+                    <p class="wego-support mt-1">
+                        Cadastre seus trajetos recorrentes para oferecer ou buscar caronas na mesma
                         conta.
                     </p>
                 </div>
-                <div class="flex flex-wrap items-center gap-1.5">
+
+                <div class="flex flex-wrap items-center gap-2">
                     <span
-                        class="rounded-full bg-slate-200/90 px-2.5 py-1 text-xs font-semibold text-slate-800"
+                        class="inline-flex min-h-[32px] items-center rounded-full border border-line bg-white/95 px-3 py-1 text-xs font-bold text-ink shadow-wego-card"
                     >
                         {{ routines.length }} {{ routines.length === 1 ? 'rotina' : 'rotinas' }}
                     </span>
-                    <span
+                    <WeGoBadgeStatus
                         v-if="driverCount > 0"
-                        class="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-800"
-                    >
-                        <Car class="h-3.5 w-3.5" />
-                        {{ driverCount }} motorista
-                    </span>
-                    <span
+                        tone="motorista"
+                        :label="`${driverCount} motorista`"
+                    />
+                    <WeGoBadgeStatus
                         v-if="passengerCount > 0"
-                        class="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-800"
-                    >
-                        <Users class="h-3.5 w-3.5" />
-                        {{ passengerCount }} passageiro
-                    </span>
+                        tone="passageiro"
+                        :label="`${passengerCount} passageiro`"
+                    />
                 </div>
-            </div>
+            </header>
 
-            <!-- Dual-role capability notice -->
-            <div
-                class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white px-4 py-3 text-xs shadow-sm"
+            <!-- Dual-role capability banner (calm pastel lavender + large 48x48 icon) -->
+            <WeGoInfoBanner
+                tone="primary"
+                title="Uma conta, dois papéis quando precisar"
+                description="Você pode cadastrar rotinas oferecendo carona (motorista) e também buscando carona (passageiro) conforme o dia ou trajeto."
             >
-                <div class="flex items-center gap-2.5 text-slate-700">
-                    <span
-                        class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700"
-                    >
-                        <Car class="h-4 w-4" />
-                    </span>
-                    <p class="leading-relaxed">
-                        <strong class="text-slate-900">Flexibilidade total:</strong> você pode criar
-                        rotinas <strong>oferecendo carona (motorista)</strong> e também
-                        <strong>buscando carona (passageiro)</strong> conforme o dia ou trajeto.
-                    </p>
+                <template #icon>
+                    <Car class="h-6 w-6" :stroke-width="2" />
+                </template>
+                <div class="mt-3">
+                    <Link :href="route('routines.create')" class="inline-block w-full sm:w-auto">
+                        <WeGoButton variant="primary" size="sm" class="w-full sm:w-auto">
+                            <Plus class="h-4 w-4" :stroke-width="2.2" aria-hidden="true" />
+                            Cadastrar novo trajeto
+                        </WeGoButton>
+                    </Link>
                 </div>
-                <Link
-                    :href="route('routines.create')"
-                    class="inline-flex shrink-0 items-center gap-1 rounded-xl border border-teal-200 bg-teal-50 px-3 py-1.5 font-semibold text-teal-800 transition hover:border-teal-300 hover:bg-teal-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
-                >
-                    <Plus class="h-3.5 w-3.5" />
-                    Cadastrar trajeto
-                </Link>
-            </div>
+            </WeGoInfoBanner>
 
             <!-- Empty State -->
             <div
                 v-if="routines.length === 0"
-                class="rounded-3xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center shadow-sm"
+                class="wego-card-calm border-dashed border-primary/30 px-6 py-10 text-center"
             >
                 <div
-                    class="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-50 text-teal-700"
+                    class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/15 bg-pastel-lavender text-primary shadow-sm"
+                    aria-hidden="true"
                 >
-                    <Car class="h-6 w-6" />
+                    <Car class="h-7 w-7" :stroke-width="2" />
                 </div>
-                <h2 class="mt-4 text-base font-bold text-slate-900">Nenhuma rotina cadastrada</h2>
-                <p class="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-slate-600">
-                    Informe seu trajeto habitual como motorista (com seu raio de desvio) ou como
-                    passageiro para o WeGo sugerir pessoas no mesmo corredor e horário.
+                <h2 class="wego-title mt-4">Nenhuma rotina cadastrada</h2>
+                <p class="wego-support mx-auto mt-1.5">
+                    Informe seu trajeto habitual como motorista (com seu raio máximo de desvio) ou
+                    como passageiro para encontrar pessoas no mesmo corredor e horário.
                 </p>
-                <Link
-                    :href="route('routines.create')"
-                    class="mt-5 inline-flex items-center gap-2 rounded-2xl bg-teal-700 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
-                >
-                    <Plus class="h-4 w-4" />
-                    Criar primeira rotina
-                </Link>
+                <div class="mt-6 flex justify-center">
+                    <Link :href="route('routines.create')" class="w-full sm:w-auto">
+                        <WeGoButton size="lg" class="w-full sm:w-auto">
+                            <Plus class="h-5 w-5" :stroke-width="2.2" aria-hidden="true" />
+                            Criar primeira rotina
+                        </WeGoButton>
+                    </Link>
+                </div>
             </div>
 
-            <!-- Routines Grid (1 col mobile 390px, 2 cols desktop) -->
-            <div v-else class="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <!-- Routines Grid (1 col mobile 320px-390px, 2 cols lg+) -->
+            <div v-else class="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 <article
                     v-for="routine in routines"
                     :key="routine.id"
-                    class="flex flex-col justify-between rounded-3xl border bg-white p-4 shadow-sm transition hover:border-teal-300/80 hover:shadow-md"
-                    :class="
-                        routine.is_active
-                            ? 'border-slate-200/90'
-                            : 'border-slate-200/70 bg-slate-50/50 opacity-80'
-                    "
+                    class="wego-card-calm wego-interactive-lift flex min-w-0 flex-col justify-between p-4 sm:p-5"
+                    :class="routine.is_active ? '' : 'opacity-80'"
                 >
-                    <div>
-                        <!-- Top Badges -->
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <span
-                                class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold"
+                    <div class="min-w-0">
+                        <!-- Card Header with Large 48x48 Pastel Icon -->
+                        <div class="flex items-start gap-3.5">
+                            <div
+                                class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border shadow-sm"
                                 :class="
                                     routine.role_in_routine === 'driver'
-                                        ? 'bg-teal-50 text-teal-900 ring-1 ring-inset ring-teal-200/80'
-                                        : 'bg-sky-50 text-sky-900 ring-1 ring-inset ring-sky-200/80'
+                                        ? 'border-primary/15 bg-pastel-lavender text-primary'
+                                        : 'border-sky-ink/15 bg-pastel-sky text-sky-ink'
                                 "
+                                aria-hidden="true"
                             >
-                                <Car v-if="routine.role_in_routine === 'driver'" class="h-3.5 w-3.5" />
-                                <Users v-else class="h-3.5 w-3.5" />
-                                {{ routine.role_label }}
-                            </span>
+                                <Car
+                                    v-if="routine.role_in_routine === 'driver'"
+                                    class="h-6 w-6"
+                                    :stroke-width="2"
+                                />
+                                <Users v-else class="h-6 w-6" :stroke-width="2" />
+                            </div>
 
-                            <div class="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
-                                <Clock class="h-3.5 w-3.5 text-teal-700" />
-                                <span>{{ routine.departure_time }}</span>
-                                <span class="text-[11px] font-medium text-slate-500">
-                                    ±{{ routine.time_tolerance_minutes }} min
-                                </span>
+                            <div class="min-w-0 flex-1">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <WeGoBadgeStatus
+                                        size="sm"
+                                        :tone="
+                                            routine.role_in_routine === 'driver'
+                                                ? 'motorista'
+                                                : 'passageiro'
+                                        "
+                                        :label="routine.role_label"
+                                    />
+
+                                    <span
+                                        class="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-bold text-ink"
+                                    >
+                                        <Clock
+                                            class="h-3.5 w-3.5 text-primary"
+                                            :stroke-width="2"
+                                            aria-hidden="true"
+                                        />
+                                        <span>{{ routine.departure_time }}</span>
+                                        <span class="font-medium text-ink-soft">
+                                            ±{{ routine.time_tolerance_minutes }}m
+                                        </span>
+                                    </span>
+                                </div>
+
+                                <h2 class="wego-title mt-2 break-words">
+                                    {{ routine.title }}
+                                </h2>
                             </div>
                         </div>
 
-                        <h2 class="mt-2.5 text-base font-bold text-slate-900">
-                            {{ routine.title }}
-                        </h2>
-
-                        <!-- Driver Detour Radius Badge & Vehicle -->
+                        <!-- Driver Detour Radius Badge (Pastel Butter) & Vehicle -->
                         <div
                             v-if="routine.role_in_routine === 'driver'"
-                            class="mt-2 flex flex-wrap items-center gap-1.5"
+                            class="mt-3.5 flex flex-wrap items-center gap-2"
                         >
                             <span
-                                class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold"
+                                class="inline-flex min-h-[28px] items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold"
                                 :class="
                                     Number(routine.detour_radius_km ?? 0) > 0
-                                        ? 'bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-200/90'
-                                        : 'bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200'
+                                        ? 'border-warn/25 bg-pastel-butter text-amber-900'
+                                        : 'border-line bg-surface text-ink-soft'
                                 "
                             >
-                                <Route class="h-3.5 w-3.5 shrink-0" />
+                                <Route class="h-3.5 w-3.5 shrink-0" :stroke-width="2" aria-hidden="true" />
                                 {{ detourBadgeLabel(routine.detour_radius_km) }}
                             </span>
 
                             <span
                                 v-if="routine.vehicle"
-                                class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-700"
+                                class="inline-flex min-h-[28px] items-center rounded-full border border-line bg-surface px-3 py-1 text-xs font-semibold text-ink-soft"
                             >
                                 {{ routine.vehicle.model }} · {{ routine.vehicle.color }}
                             </span>
                         </div>
 
                         <!-- Origin -> Destination Timeline -->
-                        <div class="mt-3 space-y-2 rounded-2xl border border-slate-100 bg-slate-50 p-3 text-xs">
-                            <div class="flex items-start gap-2">
-                                <span class="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-teal-600" />
-                                <div class="min-w-0">
+                        <div
+                            class="mt-3.5 space-y-2.5 rounded-wego-input border border-line/90 bg-surface p-3.5 text-xs"
+                        >
+                            <div class="flex min-w-0 items-start gap-2.5">
+                                <span
+                                    class="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-primary ring-4 ring-pastel-lavender"
+                                    aria-hidden="true"
+                                />
+                                <div class="min-w-0 flex-1">
                                     <span
-                                        class="block text-[10px] font-bold uppercase tracking-wide text-slate-500"
+                                        class="block text-[11px] font-bold uppercase tracking-wide text-ink-soft"
                                     >
                                         Origem
                                     </span>
-                                    <span class="block truncate font-medium text-slate-900">
+                                    <span class="block break-words text-sm font-semibold text-ink">
                                         {{ routine.origin_label }}
                                     </span>
                                 </div>
                             </div>
-                            <div class="flex items-start gap-2">
-                                <MapPin class="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-700" />
-                                <div class="min-w-0">
+                            <div class="flex min-w-0 items-start gap-2.5 border-t border-line/70 pt-2.5">
+                                <MapPin
+                                    class="mt-0.5 h-4 w-4 shrink-0 text-sky-ink"
+                                    :stroke-width="2"
+                                    aria-hidden="true"
+                                />
+                                <div class="min-w-0 flex-1">
                                     <span
-                                        class="block text-[10px] font-bold uppercase tracking-wide text-slate-500"
+                                        class="block text-[11px] font-bold uppercase tracking-wide text-ink-soft"
                                     >
                                         Destino
                                     </span>
-                                    <span class="block truncate font-medium text-slate-900">
+                                    <span class="block break-words text-sm font-semibold text-ink">
                                         {{ routine.destination_label }}
                                     </span>
                                 </div>
@@ -251,9 +276,11 @@ function removeRoutine(routine) {
                         </div>
 
                         <!-- Days & Seats -->
-                        <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+                        <div class="mt-3.5 flex flex-wrap items-center justify-between gap-2.5">
                             <DayChips :days="routine.days_of_week" :options="dayOptions" compact />
-                            <span class="text-xs font-semibold text-slate-700">
+                            <span
+                                class="inline-flex min-h-[28px] items-center rounded-full border border-line bg-white px-2.5 py-0.5 text-xs font-bold text-ink"
+                            >
                                 <template v-if="routine.role_in_routine === 'driver'">
                                     {{ routine.available_seats }}/{{ routine.seats }} vagas
                                 </template>
@@ -265,19 +292,21 @@ function removeRoutine(routine) {
                         </div>
                     </div>
 
-                    <!-- Card Actions -->
-                    <div class="mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                    <!-- Tactile Card Actions (>= 44px touch targets, zero hover dependency) -->
+                    <div
+                        class="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-4"
+                    >
                         <Link
                             v-if="routine.is_active"
                             :href="route('matches.index', { routine_id: routine.id })"
-                            class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-3 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
+                            class="inline-flex min-h-[44px] min-w-0 flex-1 touch-manipulation items-center justify-center gap-2 rounded-wego-btn bg-primary px-4 py-2 text-sm font-semibold text-white shadow-wego-card transition hover:bg-primary-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas active:scale-[0.985]"
                         >
-                            <Compass class="h-3.5 w-3.5" />
-                            Ver compatíveis
+                            <Compass class="h-4 w-4 shrink-0" :stroke-width="2" aria-hidden="true" />
+                            <span class="truncate">Ver compatíveis</span>
                         </Link>
                         <span
                             v-else
-                            class="inline-flex flex-1 items-center justify-center rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-600"
+                            class="inline-flex min-h-[44px] min-w-0 flex-1 items-center justify-center rounded-wego-btn border border-line bg-surface px-4 py-2 text-sm font-semibold text-ink-soft"
                         >
                             Rotina pausada
                         </span>
@@ -285,22 +314,32 @@ function removeRoutine(routine) {
                         <button
                             type="button"
                             @click="toggleRoutine(routine.id)"
-                            class="inline-flex items-center justify-center rounded-xl border border-slate-200 p-2 text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+                            class="inline-flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center rounded-wego-btn border border-line bg-white text-ink transition hover:border-primary/40 hover:bg-pastel-lavender hover:text-primary-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
                             :title="routine.is_active ? 'Pausar rotina' : 'Reativar rotina'"
                             :aria-label="routine.is_active ? 'Pausar rotina' : 'Reativar rotina'"
                         >
-                            <PauseCircle v-if="routine.is_active" class="h-4 w-4" />
-                            <PlayCircle v-else class="h-4 w-4 text-emerald-700" />
+                            <PauseCircle
+                                v-if="routine.is_active"
+                                class="h-5 w-5"
+                                :stroke-width="2"
+                                aria-hidden="true"
+                            />
+                            <PlayCircle
+                                v-else
+                                class="h-5 w-5 text-accent-deep"
+                                :stroke-width="2"
+                                aria-hidden="true"
+                            />
                         </button>
 
                         <button
                             type="button"
                             @click="removeRoutine(routine)"
-                            class="inline-flex items-center justify-center rounded-xl border border-slate-200 p-2 text-slate-500 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+                            class="inline-flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center rounded-wego-btn border border-line bg-white text-ink-soft transition hover:border-danger/40 hover:bg-pastel-rose hover:text-danger focus:outline-none focus-visible:ring-2 focus-visible:ring-danger/50 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
                             title="Remover rotina"
                             aria-label="Remover rotina"
                         >
-                            <Trash2 class="h-4 w-4" />
+                            <Trash2 class="h-5 w-5" :stroke-width="2" aria-hidden="true" />
                         </button>
                     </div>
                 </article>
