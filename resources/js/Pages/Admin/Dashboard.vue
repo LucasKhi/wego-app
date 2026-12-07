@@ -3,7 +3,7 @@ import DayChips from '@/Components/DayChips.vue';
 import WeGoAvatar from '@/Components/DesignSystem/WeGoAvatar.vue';
 import WeGoBadgeStatus from '@/Components/DesignSystem/WeGoBadgeStatus.vue';
 import WeGoButton from '@/Components/DesignSystem/WeGoButton.vue';
-import WeGoInfoBanner from '@/Components/DesignSystem/WeGoInfoBanner.vue';
+import WeGoConfirmModal from '@/Components/DesignSystem/WeGoConfirmModal.vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, router, usePage } from '@inertiajs/vue3';
 import {
@@ -14,8 +14,6 @@ import {
     Car,
     CheckCircle2,
     Clock,
-    Compass,
-    MapPin,
     PauseCircle,
     PlayCircle,
     RefreshCw,
@@ -25,7 +23,6 @@ import {
     ShieldAlert,
     ShieldCheck,
     Star,
-    UserCheck,
     UserRound,
     Users,
     X,
@@ -70,7 +67,6 @@ const props = defineProps({
 const page = usePage();
 const currentUser = computed(() => page.props.auth?.user ?? null);
 
-// Abre automaticamente na aba pertinente caso filtros tenham sido aplicados na URL
 const initialTab = (() => {
     if (props.filters?.search || (props.filters?.role && props.filters.role !== 'ALL')) {
         return 'users';
@@ -87,8 +83,25 @@ const roleFilter = ref(props.filters?.role ?? 'ALL');
 const routineStatusFilter = ref(props.filters?.routine_status ?? 'ALL');
 
 const updatingUserId = ref(null);
+const pendingUser = ref(null);
 const togglingRoutineId = ref(null);
 const isFiltering = ref(false);
+
+const pendingRoleAction = computed(() => {
+    const user = pendingUser.value;
+    const isPromoting = user?.role !== 'ADMIN';
+
+    return {
+        isPromoting,
+        nextRole: isPromoting ? 'ADMIN' : 'USER',
+        tone: isPromoting ? 'warn' : 'danger',
+        title: isPromoting ? 'Promover a Administrador?' : 'Remover privilégio Admin?',
+        description: isPromoting
+            ? 'Esta conta terá acesso ao Painel Admin, gestão de usuários e moderação de caronas.'
+            : 'Esta conta voltará a atuar apenas como usuário padrão.',
+        confirmLabel: isPromoting ? 'Sim, promover' : 'Sim, tornar Usuário',
+    };
+});
 
 watch(
     () => props.filters,
@@ -103,7 +116,7 @@ watch(
 const tabs = computed(() => [
     {
         id: 'overview',
-        label: 'Visão Geral',
+        label: 'Resumo',
         count: props.recentTrips.length + props.recentRequests.length,
         icon: Activity,
     },
@@ -123,7 +136,7 @@ const tabs = computed(() => [
 
 const roleFilterOptions = [
     { value: 'ALL', label: 'Todos' },
-    { value: 'ADMIN', label: 'Administradores' },
+    { value: 'ADMIN', label: 'Admins' },
     { value: 'USER', label: 'Usuários' },
 ];
 
@@ -144,8 +157,7 @@ function onTabKeydown(event, index) {
     const nextIndex =
         event.key === 'ArrowRight' ? (index + 1) % total : (index - 1 + total) % total;
     activeTab.value = tabs.value[nextIndex].id;
-    const nextEl = document.getElementById(`tab-${tabs.value[nextIndex].id}`);
-    nextEl?.focus();
+    document.getElementById(`tab-${tabs.value[nextIndex].id}`)?.focus();
 }
 
 function applyFilters(overrides = {}) {
@@ -192,7 +204,26 @@ function selectRoutineStatus(status) {
     applyFilters({ routine_status: status });
 }
 
-function toggleUserRole(user) {
+function openRoleConfirm(user) {
+    if (isLastAdmin(user) || updatingUserId.value !== null) {
+        return;
+    }
+    pendingUser.value = user;
+}
+
+function closeRoleConfirm() {
+    if (updatingUserId.value !== null) {
+        return;
+    }
+    pendingUser.value = null;
+}
+
+function confirmToggleUserRole() {
+    const user = pendingUser.value;
+    if (!user || updatingUserId.value !== null) {
+        return;
+    }
+
     const nextRole = user.role === 'ADMIN' ? 'USER' : 'ADMIN';
     updatingUserId.value = user.id;
 
@@ -203,6 +234,7 @@ function toggleUserRole(user) {
             preserveScroll: true,
             onFinish: () => {
                 updatingUserId.value = null;
+                pendingUser.value = null;
             },
         },
     );
@@ -241,13 +273,13 @@ function formatBrl(value) {
     });
 }
 
-function formatDetourKm(km) {
+function formatDetourShort(km) {
     const num = Number(km ?? 0);
     if (!Number.isFinite(num) || num <= 0) {
-        return 'Sem desvio (0 km)';
+        return '0 km';
     }
     const formatted = Number.isInteger(num) ? String(num) : num.toFixed(1).replace('.', ',');
-    return `Desvio máx. ${formatted} km`;
+    return `≤ ${formatted} km`;
 }
 
 function mapStatusTone(status) {
@@ -270,206 +302,135 @@ function isLastAdmin(user) {
 </script>
 
 <template>
-    <Head title="Painel Administrativo" />
+    <Head title="Painel Admin" />
 
     <AuthenticatedLayout>
-        <section class="space-y-5 sm:space-y-6">
-            <!-- Cabeçalho Administrativo Calmo (WeGo Pastel + Liquid Glass Sutil) -->
-            <header class="wego-glass-surface rounded-wego-showcase p-4 sm:p-6">
-                <div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                    <div class="flex min-w-0 items-start gap-3.5 sm:gap-4">
-                        <span
-                            class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-primary/15 bg-pastel-lavender text-primary-deep shadow-sm"
-                            aria-hidden="true"
-                        >
-                            <ShieldCheck class="h-6 w-6" :stroke-width="2" />
-                        </span>
-
-                        <div class="min-w-0 space-y-1.5">
-                            <div class="flex flex-wrap items-center gap-2">
-                                <WeGoBadgeStatus
-                                    tone="info"
-                                    size="sm"
-                                    label="Administrador · RBAC"
-                                />
-                                <span
-                                    v-if="currentUser?.name"
-                                    class="truncate font-body text-xs font-medium text-ink-soft"
-                                >
-                                    Sessão de <strong class="text-ink">{{ currentUser.name }}</strong>
-                                </span>
-                            </div>
-
-                            <h1 class="wego-display">Painel Administrativo</h1>
-
-                            <p class="wego-support wego-prose">
-                                Acompanhe os indicadores da plataforma, gerencie papéis de acesso e
-                                modere caronas ativas com leitura clara e tranquila.
-                            </p>
-                        </div>
-                    </div>
-
-                    <div class="flex shrink-0 items-center gap-2">
-                        <WeGoButton
-                            variant="glass"
-                            size="sm"
-                            :loading="isFiltering"
-                            class="w-full md:w-auto"
-                            title="Atualizar dados do painel"
-                            @click="applyFilters()"
-                        >
-                            <RefreshCw
-                                v-if="!isFiltering"
-                                class="h-4 w-4 text-primary-deep"
-                                :stroke-width="2"
-                                aria-hidden="true"
-                            />
-                            <span>Atualizar painel</span>
-                        </WeGoButton>
+        <section class="space-y-5">
+            <!-- Header compacto e limpo -->
+            <header class="flex items-center justify-between gap-3">
+                <div class="flex min-w-0 items-center gap-3">
+                    <span
+                        class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-primary/15 bg-pastel-lavender text-primary-deep shadow-sm"
+                        aria-hidden="true"
+                    >
+                        <ShieldCheck class="h-6 w-6" :stroke-width="2" />
+                    </span>
+                    <div class="flex min-w-0 flex-wrap items-center gap-2">
+                        <h1 class="wego-display">Painel Admin</h1>
+                        <WeGoBadgeStatus tone="info" size="sm" label="Admin" />
                     </div>
                 </div>
+
+                <WeGoButton
+                    variant="glass"
+                    size="sm"
+                    :loading="isFiltering"
+                    aria-label="Atualizar painel"
+                    title="Atualizar painel"
+                    @click="applyFilters()"
+                >
+                    <RefreshCw
+                        v-if="!isFiltering"
+                        class="h-4 w-4 text-primary-deep"
+                        :stroke-width="2"
+                        aria-hidden="true"
+                    />
+                    <span class="hidden sm:inline">Atualizar</span>
+                </WeGoButton>
             </header>
 
-            <!-- Grade de KPIs Globais (Mobile-First 1 → 2 → 4 colunas, Ícones 48×48 Pastéis) -->
-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
-                <!-- KPI 1: Usuários -->
-                <article class="wego-card-calm min-w-0 p-4 sm:p-5">
-                    <div class="flex items-start justify-between gap-3">
-                        <div class="min-w-0">
-                            <p class="font-body text-xs font-semibold text-ink-soft">
-                                Usuários cadastrados
-                            </p>
-                            <p class="mt-1 font-display text-3xl font-extrabold leading-none text-ink">
-                                {{ metrics.total_users }}
-                            </p>
-                        </div>
-                        <span
-                            class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-primary/15 bg-pastel-lavender text-primary-deep"
-                            aria-hidden="true"
-                        >
-                            <Users class="h-6 w-6" :stroke-width="2" />
-                        </span>
-                    </div>
-                    <div class="mt-3.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-line pt-3 text-xs font-medium text-ink-soft">
-                        <span class="inline-flex items-center gap-1 font-semibold text-accent-deep">
-                            <UserCheck class="h-3.5 w-3.5 shrink-0" :stroke-width="2" aria-hidden="true" />
+            <!-- 4 KPIs enxutos com ícones 48×48 pastéis -->
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <article class="wego-card-calm flex min-w-0 items-center gap-3.5 p-4">
+                    <span
+                        class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-primary/15 bg-pastel-lavender text-primary-deep"
+                        aria-hidden="true"
+                    >
+                        <Users class="h-6 w-6" :stroke-width="2" />
+                    </span>
+                    <div class="min-w-0">
+                        <p class="font-display text-2xl font-extrabold leading-none text-ink">
+                            {{ metrics.total_users }}
+                        </p>
+                        <p class="mt-1 text-xs font-semibold text-ink">Usuários</p>
+                        <p class="text-[11px] text-ink-soft">
                             {{ metrics.verified_users }} verificados
-                        </span>
-                        <span aria-hidden="true">·</span>
-                        <span>{{ metrics.admin_users }} admin · {{ metrics.standard_users }} padrão</span>
+                        </p>
                     </div>
                 </article>
 
-                <!-- KPI 2: Caronas Ativas -->
-                <article class="wego-card-calm min-w-0 p-4 sm:p-5">
-                    <div class="flex items-start justify-between gap-3">
-                        <div class="min-w-0">
-                            <p class="font-body text-xs font-semibold text-ink-soft">
-                                Caronas e rotinas ativas
-                            </p>
-                            <p class="mt-1 font-display text-3xl font-extrabold leading-none text-ink">
-                                {{ metrics.active_routines }}
-                                <span class="font-body text-sm font-semibold text-ink-soft">
-                                    / {{ metrics.total_routines }}
-                                </span>
-                            </p>
-                        </div>
-                        <span
-                            class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-sky-ink/15 bg-pastel-sky text-sky-ink"
-                            aria-hidden="true"
-                        >
-                            <Car class="h-6 w-6" :stroke-width="2" />
-                        </span>
-                    </div>
-                    <div class="mt-3.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-line pt-3 text-xs font-medium text-ink-soft">
-                        <span class="font-semibold text-primary-deep">
-                            {{ metrics.driver_routines }} motorista
-                        </span>
-                        <span aria-hidden="true">·</span>
-                        <span class="font-semibold text-sky-ink">
-                            {{ metrics.passenger_routines }} passageiro
-                        </span>
+                <article class="wego-card-calm flex min-w-0 items-center gap-3.5 p-4">
+                    <span
+                        class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-sky-ink/15 bg-pastel-sky text-sky-ink"
+                        aria-hidden="true"
+                    >
+                        <Car class="h-6 w-6" :stroke-width="2" />
+                    </span>
+                    <div class="min-w-0">
+                        <p class="font-display text-2xl font-extrabold leading-none text-ink">
+                            {{ metrics.active_routines }}
+                        </p>
+                        <p class="mt-1 text-xs font-semibold text-ink">Caronas ativas</p>
+                        <p class="text-[11px] text-ink-soft">
+                            de {{ metrics.total_routines }} rotinas
+                        </p>
                     </div>
                 </article>
 
-                <!-- KPI 3: Viagens -->
-                <article class="wego-card-calm min-w-0 p-4 sm:p-5">
-                    <div class="flex items-start justify-between gap-3">
-                        <div class="min-w-0">
-                            <p class="font-body text-xs font-semibold text-ink-soft">
-                                Viagens registradas
-                            </p>
-                            <p class="mt-1 font-display text-3xl font-extrabold leading-none text-ink">
-                                {{ metrics.total_trips }}
-                            </p>
-                        </div>
-                        <span
-                            class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-accent-deep/15 bg-pastel-sage text-accent-deep"
-                            aria-hidden="true"
-                        >
-                            <CheckCircle2 class="h-6 w-6" :stroke-width="2" />
-                        </span>
-                    </div>
-                    <div class="mt-3.5 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line pt-3 text-xs font-medium text-ink-soft">
-                        <span class="font-semibold text-accent-deep">
+                <article class="wego-card-calm flex min-w-0 items-center gap-3.5 p-4">
+                    <span
+                        class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-accent-deep/15 bg-pastel-sage text-accent-deep"
+                        aria-hidden="true"
+                    >
+                        <CheckCircle2 class="h-6 w-6" :stroke-width="2" />
+                    </span>
+                    <div class="min-w-0">
+                        <p class="font-display text-2xl font-extrabold leading-none text-ink">
+                            {{ metrics.total_trips }}
+                        </p>
+                        <p class="mt-1 text-xs font-semibold text-ink">Viagens</p>
+                        <p class="text-[11px] text-ink-soft">
                             {{ metrics.completed_trips }} concluídas
-                        </span>
-                        <span aria-hidden="true">·</span>
-                        <span>{{ metrics.confirmed_trips }} conf.</span>
-                        <span aria-hidden="true">·</span>
-                        <span>{{ metrics.scheduled_trips }} agend.</span>
+                        </p>
                     </div>
                 </article>
 
-                <!-- KPI 4: Solicitações & Segurança -->
-                <article class="wego-card-calm min-w-0 p-4 sm:p-5">
-                    <div class="flex items-start justify-between gap-3">
-                        <div class="min-w-0">
-                            <p class="font-body text-xs font-semibold text-ink-soft">
-                                Solicitações e segurança
-                            </p>
-                            <p class="mt-1 font-display text-3xl font-extrabold leading-none text-ink">
-                                {{ metrics.total_requests }}
-                            </p>
-                        </div>
-                        <span
-                            class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border"
-                            :class="
-                                metrics.total_incidents > 0
-                                    ? 'border-warn/25 bg-pastel-butter text-amber-900'
-                                    : 'border-accent-deep/15 bg-pastel-sage text-accent-deep'
-                            "
-                            aria-hidden="true"
-                        >
-                            <AlertTriangle
-                                v-if="metrics.total_incidents > 0"
-                                class="h-6 w-6"
-                                :stroke-width="2"
-                            />
-                            <Shield v-else class="h-6 w-6" :stroke-width="2" />
-                        </span>
-                    </div>
-                    <div class="mt-3.5 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line pt-3 text-xs font-medium text-ink-soft">
-                        <span>{{ metrics.pending_requests }} pend.</span>
-                        <span aria-hidden="true">·</span>
-                        <span class="font-semibold text-accent-deep">
-                            {{ metrics.accepted_requests }} aceitas
-                        </span>
-                        <span aria-hidden="true">·</span>
-                        <span :class="metrics.total_incidents > 0 ? 'font-semibold text-amber-900' : ''">
-                            {{ metrics.total_incidents }} relatos
-                        </span>
+                <article class="wego-card-calm flex min-w-0 items-center gap-3.5 p-4">
+                    <span
+                        class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border"
+                        :class="
+                            metrics.total_incidents > 0
+                                ? 'border-warn/25 bg-pastel-butter text-amber-900'
+                                : 'border-accent-deep/15 bg-pastel-sage text-accent-deep'
+                        "
+                        aria-hidden="true"
+                    >
+                        <AlertTriangle
+                            v-if="metrics.total_incidents > 0"
+                            class="h-6 w-6"
+                            :stroke-width="2"
+                        />
+                        <Shield v-else class="h-6 w-6" :stroke-width="2" />
+                    </span>
+                    <div class="min-w-0">
+                        <p class="font-display text-2xl font-extrabold leading-none text-ink">
+                            {{ metrics.total_incidents }}
+                        </p>
+                        <p class="mt-1 text-xs font-semibold text-ink">Ocorrências</p>
+                        <p class="text-[11px] text-ink-soft">
+                            {{ metrics.pending_requests }} pend.
+                        </p>
                     </div>
                 </article>
             </div>
 
-            <!-- Barra de Abas (Liquid Glass Sutil + WAI-ARIA + Alvos >= 48px) -->
+            <!-- Segmented Tabs limpas: Resumo | Usuários | Caronas -->
             <div
                 class="wego-glass-surface rounded-wego-card p-1.5"
                 role="tablist"
                 aria-label="Seções do painel administrativo"
             >
-                <div class="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
+                <div class="grid grid-cols-3 gap-1">
                     <button
                         v-for="(tab, index) in tabs"
                         :id="`tab-${tab.id}`"
@@ -479,7 +440,7 @@ function isLastAdmin(user) {
                         :aria-selected="activeTab === tab.id"
                         :aria-controls="`panel-${tab.id}`"
                         :tabindex="activeTab === tab.id ? 0 : -1"
-                        class="inline-flex min-h-[48px] touch-manipulation items-center justify-center gap-2 rounded-wego-input px-4 py-2.5 font-body text-sm font-semibold transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+                        class="inline-flex min-h-[48px] touch-manipulation items-center justify-center gap-1.5 rounded-wego-input px-2.5 py-2 font-body text-xs font-semibold transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas sm:gap-2 sm:px-4 sm:text-sm"
                         :class="
                             activeTab === tab.id
                                 ? 'bg-primary text-white shadow-wego-card'
@@ -490,13 +451,13 @@ function isLastAdmin(user) {
                     >
                         <component
                             :is="tab.icon"
-                            class="h-5 w-5 shrink-0"
+                            class="hidden h-4 w-4 shrink-0 sm:inline-block"
                             :stroke-width="2"
                             aria-hidden="true"
                         />
-                        <span>{{ tab.label }}</span>
+                        <span class="truncate">{{ tab.label }}</span>
                         <span
-                            class="rounded-full px-2.5 py-0.5 text-xs font-bold"
+                            class="rounded-full px-2 py-0.5 text-[11px] font-bold"
                             :class="
                                 activeTab === tab.id
                                     ? 'bg-white/20 text-white'
@@ -509,240 +470,138 @@ function isLastAdmin(user) {
                 </div>
             </div>
 
-            <!-- ABA 1: VISÃO GERAL & HISTÓRICO RECENTE -->
+            <!-- ABA 1: RESUMO -->
             <div
                 v-if="activeTab === 'overview'"
                 id="panel-overview"
                 role="tabpanel"
                 aria-labelledby="tab-overview"
-                class="space-y-5"
+                class="grid grid-cols-1 gap-4 lg:grid-cols-2"
             >
-                <!-- Resumo Operacional Calmo -->
-                <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-                    <div class="wego-card-calm min-w-0 p-3.5 sm:p-4">
-                        <span class="block font-body text-xs font-semibold text-ink-soft">
-                            Viagens agendadas
+                <!-- Viagens recentes -->
+                <section class="wego-card-calm min-w-0 p-4 sm:p-5">
+                    <div class="mb-3.5 flex items-center justify-between gap-2">
+                        <h2 class="wego-title">Viagens recentes</h2>
+                        <span class="rounded-full bg-surface px-2.5 py-1 text-xs font-bold text-ink-soft">
+                            {{ recentTrips.length }}
                         </span>
-                        <p class="mt-1 font-display text-2xl font-extrabold text-ink">
-                            {{ metrics.scheduled_trips }}
-                        </p>
                     </div>
-                    <div class="wego-card-calm min-w-0 p-3.5 sm:p-4">
-                        <span class="block font-body text-xs font-semibold text-ink-soft">
-                            Viagens canceladas
-                        </span>
-                        <p class="mt-1 font-display text-2xl font-extrabold text-danger">
-                            {{ metrics.canceled_trips }}
-                        </p>
-                    </div>
-                    <div class="wego-card-calm min-w-0 p-3.5 sm:p-4">
-                        <span class="block font-body text-xs font-semibold text-ink-soft">
-                            Avaliações enviadas
-                        </span>
-                        <p class="mt-1 font-display text-2xl font-extrabold text-ink">
-                            {{ metrics.total_reviews }}
-                        </p>
-                    </div>
-                    <div class="wego-card-calm min-w-0 p-3.5 sm:p-4">
-                        <span class="block font-body text-xs font-semibold text-ink-soft">
-                            Relatos de incidente
-                        </span>
-                        <p
-                            class="mt-1 font-display text-2xl font-extrabold"
-                            :class="metrics.total_incidents > 0 ? 'text-amber-900' : 'text-accent-deep'"
+
+                    <p
+                        v-if="recentTrips.length === 0"
+                        class="rounded-wego-input bg-surface px-4 py-8 text-center text-sm text-ink-soft"
+                    >
+                        Nenhuma viagem registrada.
+                    </p>
+
+                    <div v-else class="space-y-3">
+                        <article
+                            v-for="trip in recentTrips"
+                            :key="trip.id"
+                            class="min-w-0 rounded-wego-input border border-line bg-surface/75 p-3.5"
                         >
-                            {{ metrics.total_incidents }}
-                        </p>
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex items-center gap-2 text-xs font-bold text-ink">
+                                    <Calendar class="h-4 w-4 text-primary" :stroke-width="2" aria-hidden="true" />
+                                    <span>{{ formatDateBr(trip.scheduled_date) }}</span>
+                                    <span class="rounded-full bg-pastel-sky px-2 py-0.5 font-semibold text-sky-ink">
+                                        {{ trip.departure_time }}
+                                    </span>
+                                </div>
+                                <WeGoBadgeStatus
+                                    :tone="mapStatusTone(trip.status)"
+                                    size="sm"
+                                    :label="trip.status_label"
+                                />
+                            </div>
+
+                            <div class="mt-2 flex flex-wrap items-center gap-1.5 text-sm font-semibold text-ink">
+                                <span>{{ trip.driver?.name ?? '—' }}</span>
+                                <ArrowRight class="h-3.5 w-3.5 shrink-0 text-ink-soft" aria-hidden="true" />
+                                <span>{{ trip.passenger?.name ?? '—' }}</span>
+                            </div>
+
+                            <!-- Conector vertical ● Origem → ■ Destino -->
+                            <div class="mt-2.5 flex gap-2.5 text-xs">
+                                <div class="flex flex-col items-center pt-1" aria-hidden="true">
+                                    <span class="h-2 w-2 rounded-full bg-primary" />
+                                    <span class="my-0.5 h-4 w-px bg-line" />
+                                    <span class="h-2 w-2 rounded-[2px] bg-sky-ink" />
+                                </div>
+                                <div class="min-w-0 flex-1 space-y-1.5">
+                                    <p class="truncate text-ink">{{ trip.origin_label }}</p>
+                                    <p class="truncate text-ink-soft">{{ trip.destination_label }}</p>
+                                </div>
+                            </div>
+                        </article>
                     </div>
-                </div>
+                </section>
 
-                <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
-                    <!-- Histórico Recente de Viagens -->
-                    <section class="wego-card-calm min-w-0 p-4 sm:p-5">
-                        <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
-                            <div class="flex min-w-0 items-center gap-3">
-                                <span
-                                    class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-accent-deep/15 bg-pastel-sage text-accent-deep"
-                                    aria-hidden="true"
-                                >
-                                    <Calendar class="h-6 w-6" :stroke-width="2" />
+                <!-- Solicitações recentes -->
+                <section class="wego-card-calm min-w-0 p-4 sm:p-5">
+                    <div class="mb-3.5 flex items-center justify-between gap-2">
+                        <h2 class="wego-title">Solicitações recentes</h2>
+                        <span class="rounded-full bg-surface px-2.5 py-1 text-xs font-bold text-ink-soft">
+                            {{ recentRequests.length }}
+                        </span>
+                    </div>
+
+                    <p
+                        v-if="recentRequests.length === 0"
+                        class="rounded-wego-input bg-surface px-4 py-8 text-center text-sm text-ink-soft"
+                    >
+                        Nenhuma solicitação registrada.
+                    </p>
+
+                    <div v-else class="space-y-3">
+                        <article
+                            v-for="req in recentRequests"
+                            :key="req.id"
+                            class="min-w-0 rounded-wego-input border border-line bg-surface/75 p-3.5"
+                        >
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <WeGoBadgeStatus
+                                    :tone="mapStatusTone(req.status)"
+                                    size="sm"
+                                    :label="req.status_label"
+                                />
+                                <span class="text-xs font-semibold text-ink-soft">
+                                    {{ formatDateBr(req.created_at) }}
+                                    <template v-if="req.estimated_cost_split > 0">
+                                        · <strong class="text-ink">{{ formatBrl(req.estimated_cost_split) }}</strong>
+                                    </template>
                                 </span>
-                                <div class="min-w-0">
-                                    <h2 class="wego-title">Viagens recentes</h2>
-                                    <p class="text-xs text-ink-soft">
-                                        Últimas 15 viagens agendadas, confirmadas ou concluídas.
+                            </div>
+
+                            <div class="mt-2 flex flex-wrap items-center gap-1.5 text-sm font-semibold text-ink">
+                                <span>{{ req.driver?.name ?? '—' }}</span>
+                                <ArrowRight class="h-3.5 w-3.5 shrink-0 text-ink-soft" aria-hidden="true" />
+                                <span>{{ req.passenger?.name ?? '—' }}</span>
+                            </div>
+
+                            <div class="mt-2.5 flex gap-2.5 text-xs">
+                                <div class="flex flex-col items-center pt-1" aria-hidden="true">
+                                    <span class="h-2 w-2 rounded-full bg-primary" />
+                                    <span class="my-0.5 h-4 w-px bg-line" />
+                                    <span class="h-2 w-2 rounded-[2px] bg-sky-ink" />
+                                </div>
+                                <div class="min-w-0 flex-1 space-y-1.5">
+                                    <p class="truncate text-ink">
+                                        {{ req.meeting_point_label || req.origin_label }}
                                     </p>
+                                    <p class="truncate text-ink-soft">{{ req.destination_label }}</p>
                                 </div>
                             </div>
-                            <WeGoBadgeStatus
-                                tone="neutro"
-                                size="sm"
-                                :label="`${recentTrips.length} registros`"
-                            />
-                        </div>
 
-                        <WeGoInfoBanner
-                            v-if="recentTrips.length === 0"
-                            tone="sky"
-                            title="Nenhuma viagem registrada"
-                            description="Assim que caronas forem aceitas e agendadas, o histórico aparecerá aqui."
-                        />
-
-                        <div v-else class="space-y-3">
-                            <article
-                                v-for="trip in recentTrips"
-                                :key="trip.id"
-                                class="min-w-0 rounded-wego-input border border-line bg-surface/80 p-3.5 transition-colors"
-                            >
-                                <div class="flex flex-wrap items-center justify-between gap-2">
-                                    <div class="flex flex-wrap items-center gap-2 text-xs font-bold text-ink">
-                                        <span class="inline-flex items-center gap-1">
-                                            <Calendar class="h-4 w-4 text-primary" :stroke-width="2" aria-hidden="true" />
-                                            {{ formatDateBr(trip.scheduled_date) }}
-                                        </span>
-                                        <span class="inline-flex items-center gap-1 rounded-full bg-pastel-sky px-2.5 py-0.5 font-semibold text-sky-ink">
-                                            <Clock class="h-3.5 w-3.5" :stroke-width="2" aria-hidden="true" />
-                                            {{ trip.departure_time }}
-                                        </span>
-                                    </div>
-                                    <WeGoBadgeStatus
-                                        :tone="mapStatusTone(trip.status)"
-                                        size="sm"
-                                        :label="trip.status_label"
-                                    />
-                                </div>
-
-                                <div class="mt-2.5 flex flex-wrap items-center gap-1.5 text-sm text-ink">
-                                    <span class="font-semibold">
-                                        {{ trip.driver?.name ?? 'Motorista indisponível' }}
-                                    </span>
-                                    <ArrowRight class="h-4 w-4 shrink-0 text-ink-soft" aria-hidden="true" />
-                                    <span class="font-semibold">
-                                        {{ trip.passenger?.name ?? 'Passageiro indisponível' }}
-                                    </span>
-                                </div>
-
-                                <div class="mt-2 flex items-start gap-2 text-xs text-ink-soft">
-                                    <MapPin
-                                        class="mt-0.5 h-4 w-4 shrink-0 text-primary"
-                                        :stroke-width="2"
-                                        aria-hidden="true"
-                                    />
-                                    <span class="min-w-0 break-words">
-                                        {{ trip.origin_label }} → {{ trip.destination_label }}
-                                    </span>
-                                </div>
-
-                                <div class="mt-3 flex flex-wrap items-center gap-2 text-xs font-semibold">
-                                    <span
-                                        class="rounded-full border px-2.5 py-0.5"
-                                        :class="
-                                            trip.driver_confirmed
-                                                ? 'border-accent-deep/20 bg-pastel-sage text-accent-deep'
-                                                : 'border-line bg-white text-ink-soft'
-                                        "
-                                    >
-                                        Motorista: {{ trip.driver_confirmed ? 'confirmado' : 'pendente' }}
-                                    </span>
-                                    <span
-                                        class="rounded-full border px-2.5 py-0.5"
-                                        :class="
-                                            trip.passenger_confirmed
-                                                ? 'border-accent-deep/20 bg-pastel-sage text-accent-deep'
-                                                : 'border-line bg-white text-ink-soft'
-                                        "
-                                    >
-                                        Passageiro: {{ trip.passenger_confirmed ? 'confirmado' : 'pendente' }}
-                                    </span>
-                                </div>
-                            </article>
-                        </div>
-                    </section>
-
-                    <!-- Solicitações Recentes -->
-                    <section class="wego-card-calm min-w-0 p-4 sm:p-5">
-                        <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
-                            <div class="flex min-w-0 items-center gap-3">
-                                <span
-                                    class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-primary/15 bg-pastel-lavender text-primary-deep"
-                                    aria-hidden="true"
-                                >
-                                    <Compass class="h-6 w-6" :stroke-width="2" />
-                                </span>
-                                <div class="min-w-0">
-                                    <h2 class="wego-title">Solicitações recentes</h2>
-                                    <p class="text-xs text-ink-soft">
-                                        Últimas 15 combinações enviadas entre participantes.
-                                    </p>
-                                </div>
+                            <div v-if="req.selected_days?.length" class="mt-2.5">
+                                <DayChips :days="req.selected_days" :options="dayOptions" compact />
                             </div>
-                            <WeGoBadgeStatus
-                                tone="neutro"
-                                size="sm"
-                                :label="`${recentRequests.length} registros`"
-                            />
-                        </div>
-
-                        <WeGoInfoBanner
-                            v-if="recentRequests.length === 0"
-                            tone="primary"
-                            title="Nenhuma solicitação registrada"
-                            description="As solicitações de carona enviadas pelos usuários aparecerão aqui."
-                        />
-
-                        <div v-else class="space-y-3">
-                            <article
-                                v-for="req in recentRequests"
-                                :key="req.id"
-                                class="min-w-0 rounded-wego-input border border-line bg-surface/80 p-3.5 transition-colors"
-                            >
-                                <div class="flex flex-wrap items-center justify-between gap-2">
-                                    <WeGoBadgeStatus
-                                        :tone="mapStatusTone(req.status)"
-                                        size="sm"
-                                        :label="req.status_label"
-                                    />
-                                    <span class="text-xs font-semibold text-ink-soft">
-                                        {{ formatDateBr(req.created_at) }}
-                                        <template v-if="req.estimated_cost_split > 0">
-                                            · <strong class="text-ink">{{ formatBrl(req.estimated_cost_split) }}</strong>
-                                        </template>
-                                    </span>
-                                </div>
-
-                                <div class="mt-2.5 grid grid-cols-1 gap-1.5 text-sm sm:grid-cols-2">
-                                    <p class="min-w-0 truncate text-ink">
-                                        <span class="text-ink-soft">Motorista:</span>
-                                        <strong class="ml-1">{{ req.driver?.name ?? '—' }}</strong>
-                                    </p>
-                                    <p class="min-w-0 truncate text-ink">
-                                        <span class="text-ink-soft">Passageiro:</span>
-                                        <strong class="ml-1">{{ req.passenger?.name ?? '—' }}</strong>
-                                    </p>
-                                </div>
-
-                                <p
-                                    v-if="req.meeting_point_label"
-                                    class="mt-2 flex items-start gap-2 text-xs text-ink-soft"
-                                >
-                                    <MapPin
-                                        class="mt-0.5 h-4 w-4 shrink-0 text-sky-ink"
-                                        :stroke-width="2"
-                                        aria-hidden="true"
-                                    />
-                                    <span class="min-w-0 break-words">{{ req.meeting_point_label }}</span>
-                                </p>
-
-                                <div v-if="req.selected_days?.length" class="mt-3">
-                                    <DayChips :days="req.selected_days" :options="dayOptions" compact />
-                                </div>
-                            </article>
-                        </div>
-                    </section>
-                </div>
+                        </article>
+                    </div>
+                </section>
             </div>
 
-            <!-- ABA 2: GESTÃO DE USUÁRIOS -->
+            <!-- ABA 2: USUÁRIOS -->
             <div
                 v-else-if="activeTab === 'users'"
                 id="panel-users"
@@ -750,44 +609,39 @@ function isLastAdmin(user) {
                 aria-labelledby="tab-users"
                 class="space-y-4"
             >
-                <!-- Barra de Busca e Filtros (Liquid Glass Sutil + Inputs 48px 16px) -->
-                <div class="wego-glass-surface rounded-wego-card p-4">
-                    <div class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+                <!-- Busca e filtros enxutos -->
+                <div class="wego-glass-surface rounded-wego-card p-3.5 sm:p-4">
+                    <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                         <form
-                            class="flex min-w-0 flex-1 flex-col gap-2.5 sm:flex-row sm:items-end"
+                            class="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center"
                             @submit.prevent="applyFilters()"
                         >
-                            <div class="min-w-0 flex-1">
-                                <label
-                                    for="admin-user-search"
-                                    class="mb-1.5 block font-body text-xs font-semibold text-ink"
-                                >
+                            <div class="relative min-w-0 flex-1">
+                                <label for="admin-user-search" class="sr-only">
                                     Buscar usuário por nome ou e-mail
                                 </label>
-                                <div class="relative">
-                                    <Search
-                                        class="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-ink-soft"
-                                        :stroke-width="2"
-                                        aria-hidden="true"
-                                    />
-                                    <input
-                                        id="admin-user-search"
-                                        v-model="searchInput"
-                                        type="search"
-                                        inputmode="search"
-                                        placeholder="Ex.: Lucas ou lucas@wego.test"
-                                        class="min-h-[48px] w-full rounded-wego-input border border-line bg-white/95 py-2.5 pl-11 pr-12 font-body text-base text-ink placeholder:text-ink-soft/80 transition focus:border-primary focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/25"
-                                    />
-                                    <button
-                                        v-if="searchInput"
-                                        type="button"
-                                        class="absolute right-1 top-1/2 inline-flex min-h-[44px] min-w-[44px] -translate-y-1/2 items-center justify-center rounded-xl text-ink-soft transition hover:bg-surface hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-                                        aria-label="Limpar campo de busca"
-                                        @click="clearUserFilters"
-                                    >
-                                        <X class="h-4 w-4" :stroke-width="2" aria-hidden="true" />
-                                    </button>
-                                </div>
+                                <Search
+                                    class="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-ink-soft"
+                                    :stroke-width="2"
+                                    aria-hidden="true"
+                                />
+                                <input
+                                    id="admin-user-search"
+                                    v-model="searchInput"
+                                    type="search"
+                                    inputmode="search"
+                                    placeholder="Buscar nome ou e-mail"
+                                    class="min-h-[48px] w-full rounded-wego-input border border-line bg-white/95 py-2.5 pl-11 pr-12 font-body text-base text-ink placeholder:text-ink-soft/80 transition focus:border-primary focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/25"
+                                />
+                                <button
+                                    v-if="searchInput"
+                                    type="button"
+                                    class="absolute right-1 top-1/2 inline-flex min-h-[44px] min-w-[44px] -translate-y-1/2 items-center justify-center rounded-xl text-ink-soft transition hover:bg-surface hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                                    aria-label="Limpar busca"
+                                    @click="clearUserFilters"
+                                >
+                                    <X class="h-4 w-4" :stroke-width="2" aria-hidden="true" />
+                                </button>
                             </div>
 
                             <WeGoButton
@@ -797,12 +651,15 @@ function isLastAdmin(user) {
                                 :loading="isFiltering"
                                 class="w-full sm:w-auto"
                             >
-                                Filtrar
+                                Buscar
                             </WeGoButton>
                         </form>
 
-                        <!-- Filtros de Papel RBAC -->
-                        <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filtrar usuários por papel">
+                        <div
+                            class="flex flex-wrap items-center gap-2"
+                            role="group"
+                            aria-label="Filtrar usuários por papel"
+                        >
                             <button
                                 v-for="option in roleFilterOptions"
                                 :key="option.value"
@@ -822,27 +679,29 @@ function isLastAdmin(user) {
                     </div>
                 </div>
 
-                <!-- Estado Vazio -->
-                <div v-if="users.length === 0" class="space-y-3">
-                    <WeGoInfoBanner
-                        tone="primary"
-                        title="Nenhum usuário encontrado"
-                        description="Nenhum cadastro corresponde à busca ou ao filtro de papel selecionado."
-                    />
-                    <div v-if="hasActiveUserFilters" class="flex justify-center">
-                        <WeGoButton variant="secondary" size="sm" @click="clearUserFilters">
-                            Limpar filtros
-                        </WeGoButton>
-                    </div>
+                <!-- Estado vazio -->
+                <div
+                    v-if="users.length === 0"
+                    class="wego-card-calm flex flex-col items-center gap-3 px-6 py-10 text-center"
+                >
+                    <p class="text-sm font-medium text-ink-soft">Nenhum usuário encontrado.</p>
+                    <WeGoButton
+                        v-if="hasActiveUserFilters"
+                        variant="secondary"
+                        size="sm"
+                        @click="clearUserFilters"
+                    >
+                        Limpar filtros
+                    </WeGoButton>
                 </div>
 
                 <template v-else>
-                    <!-- MOBILE (< md): Cards estruturados sem overflow horizontal (320px+) -->
+                    <!-- MOBILE (< md): Cards limpos sem overflow em 320px -->
                     <div class="space-y-3 md:hidden">
                         <article
                             v-for="user in users"
                             :key="`mobile-user-${user.id}`"
-                            class="wego-card-calm min-w-0 space-y-3.5 p-4"
+                            class="wego-card-calm min-w-0 space-y-3 p-4"
                         >
                             <div class="flex min-w-0 items-start gap-3">
                                 <WeGoAvatar
@@ -865,16 +724,10 @@ function isLastAdmin(user) {
                                     <p class="mt-0.5 break-all text-xs text-ink-soft">
                                         {{ user.email }}
                                     </p>
-                                    <p
-                                        v-if="user.organization_name"
-                                        class="mt-0.5 break-words text-xs text-ink-soft"
-                                    >
-                                        {{ user.organization_name }}
-                                    </p>
                                 </div>
                             </div>
 
-                            <div class="flex flex-wrap items-center gap-2">
+                            <div class="flex flex-wrap items-center gap-1.5">
                                 <WeGoBadgeStatus
                                     :tone="user.role === 'ADMIN' ? 'info' : 'neutro'"
                                     size="sm"
@@ -883,77 +736,53 @@ function isLastAdmin(user) {
                                 <WeGoBadgeStatus
                                     :tone="user.is_verified ? 'confirmado' : 'pendente'"
                                     size="sm"
-                                    :label="user.is_verified ? 'E-mail verificado' : 'Verificação pendente'"
+                                    :label="user.is_verified ? 'Verificado' : 'Pendente'"
                                 />
-                            </div>
-
-                            <dl class="grid grid-cols-3 gap-2 rounded-wego-input bg-surface p-2.5 text-center">
-                                <div>
-                                    <dt class="text-[11px] font-medium text-ink-soft">Rotinas</dt>
-                                    <dd class="mt-0.5 font-display text-sm font-extrabold text-ink">
-                                        {{ user.routines_count }}
-                                    </dd>
-                                </div>
-                                <div>
-                                    <dt class="text-[11px] font-medium text-ink-soft">Viagens</dt>
-                                    <dd class="mt-0.5 font-display text-sm font-extrabold text-ink">
-                                        {{ user.trips_count }}
-                                    </dd>
-                                </div>
-                                <div>
-                                    <dt class="text-[11px] font-medium text-ink-soft">Nota</dt>
-                                    <dd class="mt-0.5 inline-flex items-center justify-center gap-1 font-display text-sm font-extrabold text-ink">
-                                        <Star
-                                            class="h-3.5 w-3.5 fill-amber-400 text-amber-500"
-                                            aria-hidden="true"
-                                        />
-                                        {{ Number(user.rating_avg ?? 0).toFixed(1) }}
-                                    </dd>
-                                </div>
-                            </dl>
-
-                            <div class="flex flex-col gap-2 border-t border-line pt-3">
-                                <span class="text-xs text-ink-soft">
-                                    Cadastro em {{ formatDateBr(user.created_at) }}
+                                <span class="inline-flex items-center gap-1 rounded-full bg-pastel-butter px-2.5 py-0.5 text-[11px] font-semibold text-amber-900">
+                                    <Star class="h-3 w-3 fill-amber-400 text-amber-500" aria-hidden="true" />
+                                    {{ Number(user.rating_avg ?? 0).toFixed(1) }}
                                 </span>
-
-                                <WeGoButton
-                                    :variant="user.role === 'ADMIN' ? 'danger' : 'secondary'"
-                                    size="sm"
-                                    block
-                                    :loading="updatingUserId === user.id"
-                                    :disabled="updatingUserId === user.id || isLastAdmin(user)"
-                                    :title="
-                                        isLastAdmin(user)
-                                            ? 'Não é possível remover o único administrador ativo da plataforma.'
-                                            : user.role === 'ADMIN'
-                                              ? 'Alterar papel para Usuário padrão'
-                                              : 'Promover para Administrador'
-                                    "
-                                    @click="toggleUserRole(user)"
-                                >
-                                    <ShieldAlert
-                                        v-if="user.role === 'ADMIN' && updatingUserId !== user.id"
-                                        class="h-4 w-4 shrink-0"
-                                        :stroke-width="2"
-                                        aria-hidden="true"
-                                    />
-                                    <ShieldCheck
-                                        v-else-if="updatingUserId !== user.id"
-                                        class="h-4 w-4 shrink-0"
-                                        :stroke-width="2"
-                                        aria-hidden="true"
-                                    />
-                                    <span v-if="updatingUserId === user.id">Salvando...</span>
-                                    <span v-else-if="isLastAdmin(user)">Único Admin ativo</span>
-                                    <span v-else-if="user.role === 'ADMIN'">Tornar Usuário</span>
-                                    <span v-else>Promover a Admin</span>
-                                </WeGoButton>
+                                <span class="rounded-full bg-surface px-2.5 py-0.5 text-[11px] font-semibold text-ink-soft">
+                                    {{ user.routines_count }} rot. · {{ user.trips_count }} viag.
+                                </span>
                             </div>
+
+                            <WeGoButton
+                                :variant="user.role === 'ADMIN' ? 'danger' : 'secondary'"
+                                size="sm"
+                                block
+                                :loading="updatingUserId === user.id"
+                                :disabled="updatingUserId === user.id || isLastAdmin(user)"
+                                :title="
+                                    isLastAdmin(user)
+                                        ? 'Não é possível remover o único administrador ativo.'
+                                        : user.role === 'ADMIN'
+                                          ? 'Alterar para Usuário'
+                                          : 'Promover para Admin'
+                                "
+                                @click="openRoleConfirm(user)"
+                            >
+                                <ShieldAlert
+                                    v-if="user.role === 'ADMIN' && updatingUserId !== user.id"
+                                    class="h-4 w-4 shrink-0"
+                                    :stroke-width="2"
+                                    aria-hidden="true"
+                                />
+                                <ShieldCheck
+                                    v-else-if="updatingUserId !== user.id"
+                                    class="h-4 w-4 shrink-0"
+                                    :stroke-width="2"
+                                    aria-hidden="true"
+                                />
+                                <span v-if="updatingUserId === user.id">Salvando...</span>
+                                <span v-else-if="isLastAdmin(user)">Único Admin</span>
+                                <span v-else-if="user.role === 'ADMIN'">Tornar Usuário</span>
+                                <span v-else>Promover a Admin</span>
+                            </WeGoButton>
                         </article>
                     </div>
 
-                    <!-- DESKTOP (>= md): Tabela semântica acessível com scroll seguro -->
+                    <!-- DESKTOP (>= md): Tabela semântica acessível -->
                     <div class="hidden md:block">
                         <div
                             class="max-w-full overflow-x-auto rounded-wego-card border border-line bg-white/95 shadow-wego-card focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
@@ -965,10 +794,10 @@ function isLastAdmin(user) {
                                 <thead class="bg-surface/90">
                                     <tr class="font-body text-xs font-bold uppercase tracking-wider text-ink-soft">
                                         <th scope="col" class="px-5 py-3.5">Usuário</th>
-                                        <th scope="col" class="px-4 py-3.5">Papel RBAC</th>
-                                        <th scope="col" class="px-4 py-3.5">Verificação</th>
+                                        <th scope="col" class="px-4 py-3.5">Papel</th>
+                                        <th scope="col" class="px-4 py-3.5">Status</th>
                                         <th scope="col" class="px-4 py-3.5">Atividade</th>
-                                        <th scope="col" class="px-5 py-3.5 text-right">Permissão</th>
+                                        <th scope="col" class="px-5 py-3.5 text-right">Ação</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-line text-sm">
@@ -977,7 +806,7 @@ function isLastAdmin(user) {
                                         :key="`desktop-user-${user.id}`"
                                         class="transition-colors hover:bg-canvas/80"
                                     >
-                                        <td class="px-5 py-4">
+                                        <td class="px-5 py-3.5">
                                             <div class="flex min-w-0 items-center gap-3">
                                                 <WeGoAvatar
                                                     :name="user.name"
@@ -999,17 +828,11 @@ function isLastAdmin(user) {
                                                     <p class="truncate text-xs text-ink-soft">
                                                         {{ user.email }}
                                                     </p>
-                                                    <p
-                                                        v-if="user.organization_name"
-                                                        class="truncate text-xs text-ink-soft"
-                                                    >
-                                                        {{ user.organization_name }}
-                                                    </p>
                                                 </div>
                                             </div>
                                         </td>
 
-                                        <td class="whitespace-nowrap px-4 py-4">
+                                        <td class="whitespace-nowrap px-4 py-3.5">
                                             <WeGoBadgeStatus
                                                 :tone="user.role === 'ADMIN' ? 'info' : 'neutro'"
                                                 size="sm"
@@ -1017,36 +840,28 @@ function isLastAdmin(user) {
                                             />
                                         </td>
 
-                                        <td class="whitespace-nowrap px-4 py-4">
+                                        <td class="whitespace-nowrap px-4 py-3.5">
                                             <WeGoBadgeStatus
                                                 :tone="user.is_verified ? 'confirmado' : 'pendente'"
                                                 size="sm"
                                                 :label="user.is_verified ? 'Verificado' : 'Pendente'"
                                             />
-                                            <span class="mt-1 block text-xs text-ink-soft">
-                                                {{ formatDateBr(user.created_at) }}
-                                            </span>
                                         </td>
 
-                                        <td class="whitespace-nowrap px-4 py-4 text-xs text-ink-soft">
-                                            <div class="space-y-1">
-                                                <p>
-                                                    <strong class="text-ink">{{ user.routines_count }}</strong>
-                                                    {{ user.routines_count === 1 ? 'rotina' : 'rotinas' }} ·
-                                                    <strong class="text-ink">{{ user.trips_count }}</strong>
-                                                    {{ user.trips_count === 1 ? 'viagem' : 'viagens' }}
-                                                </p>
-                                                <p class="inline-flex items-center gap-1 rounded-full bg-pastel-butter px-2 py-0.5 font-semibold text-amber-900">
-                                                    <Star
-                                                        class="h-3 w-3 fill-amber-400 text-amber-500"
-                                                        aria-hidden="true"
-                                                    />
-                                                    <span>{{ Number(user.rating_avg ?? 0).toFixed(2) }}</span>
-                                                </p>
+                                        <td class="whitespace-nowrap px-4 py-3.5 text-xs text-ink-soft">
+                                            <div class="flex items-center gap-2">
+                                                <span>
+                                                    <strong class="text-ink">{{ user.routines_count }}</strong> rot. ·
+                                                    <strong class="text-ink">{{ user.trips_count }}</strong> viag.
+                                                </span>
+                                                <span class="inline-flex items-center gap-1 rounded-full bg-pastel-butter px-2 py-0.5 font-semibold text-amber-900">
+                                                    <Star class="h-3 w-3 fill-amber-400 text-amber-500" aria-hidden="true" />
+                                                    {{ Number(user.rating_avg ?? 0).toFixed(1) }}
+                                                </span>
                                             </div>
                                         </td>
 
-                                        <td class="whitespace-nowrap px-5 py-4 text-right">
+                                        <td class="whitespace-nowrap px-5 py-3.5 text-right">
                                             <WeGoButton
                                                 :variant="user.role === 'ADMIN' ? 'danger' : 'secondary'"
                                                 size="sm"
@@ -1054,12 +869,12 @@ function isLastAdmin(user) {
                                                 :disabled="updatingUserId === user.id || isLastAdmin(user)"
                                                 :title="
                                                     isLastAdmin(user)
-                                                        ? 'Não é possível remover o único administrador ativo da plataforma.'
+                                                        ? 'Não é possível remover o único administrador ativo.'
                                                         : user.role === 'ADMIN'
-                                                          ? 'Alterar papel para Usuário padrão'
-                                                          : 'Promover para Administrador'
+                                                          ? 'Alterar para Usuário'
+                                                          : 'Promover para Admin'
                                                 "
-                                                @click="toggleUserRole(user)"
+                                                @click="openRoleConfirm(user)"
                                             >
                                                 <ShieldAlert
                                                     v-if="user.role === 'ADMIN' && updatingUserId !== user.id"
@@ -1075,10 +890,8 @@ function isLastAdmin(user) {
                                                 />
                                                 <span v-if="updatingUserId === user.id">Salvando...</span>
                                                 <span v-else-if="isLastAdmin(user)">Único Admin</span>
-                                                <span v-else-if="user.role === 'ADMIN'">
-                                                    Tornar Usuário
-                                                </span>
-                                                <span v-else>Promover a Admin</span>
+                                                <span v-else-if="user.role === 'ADMIN'">Tornar Usuário</span>
+                                                <span v-else>Promover</span>
                                             </WeGoButton>
                                         </td>
                                     </tr>
@@ -1089,7 +902,7 @@ function isLastAdmin(user) {
                 </template>
             </div>
 
-            <!-- ABA 3: GESTÃO DE CARONAS E ROTINAS -->
+            <!-- ABA 3: CARONAS -->
             <div
                 v-else
                 id="panel-routines"
@@ -1097,64 +910,51 @@ function isLastAdmin(user) {
                 aria-labelledby="tab-routines"
                 class="space-y-4"
             >
-                <!-- Barra de Filtros de Status (Liquid Glass Sutil) -->
-                <div class="wego-glass-surface rounded-wego-card p-4">
-                    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                        <div class="flex min-w-0 items-center gap-3">
-                            <span
-                                class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-sky-ink/15 bg-pastel-sky text-sky-ink"
-                                aria-hidden="true"
-                            >
-                                <Car class="h-6 w-6" :stroke-width="2" />
-                            </span>
-                            <div class="min-w-0">
-                                <h2 class="wego-title">Gestão de caronas e rotinas</h2>
-                                <p class="text-xs text-ink-soft">
-                                    Ative ou pause ofertas de motorista e solicitações de passageiro.
-                                </p>
-                            </div>
-                        </div>
-
-                        <div
-                            class="flex flex-wrap items-center gap-2"
-                            role="group"
-                            aria-label="Filtrar caronas por status"
+                <!-- Filtro enxuto de status -->
+                <div class="wego-glass-surface flex flex-wrap items-center justify-between gap-2 rounded-wego-card p-3">
+                    <div
+                        class="flex flex-wrap items-center gap-2"
+                        role="group"
+                        aria-label="Filtrar caronas por status"
+                    >
+                        <button
+                            v-for="statusOption in routineStatusOptions"
+                            :key="statusOption.value"
+                            type="button"
+                            :aria-pressed="routineStatusFilter === statusOption.value"
+                            class="inline-flex min-h-[44px] touch-manipulation items-center justify-center rounded-full px-4 py-2 font-body text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+                            :class="
+                                routineStatusFilter === statusOption.value
+                                    ? 'bg-primary text-white shadow-wego-card'
+                                    : 'wego-glass-pill text-ink-soft hover:border-primary/40 hover:text-primary-deep'
+                            "
+                            @click="selectRoutineStatus(statusOption.value)"
                         >
-                            <button
-                                v-for="statusOption in routineStatusOptions"
-                                :key="statusOption.value"
-                                type="button"
-                                :aria-pressed="routineStatusFilter === statusOption.value"
-                                class="inline-flex min-h-[44px] touch-manipulation items-center justify-center rounded-full px-4 py-2 font-body text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
-                                :class="
-                                    routineStatusFilter === statusOption.value
-                                        ? 'bg-primary text-white shadow-wego-card'
-                                        : 'wego-glass-pill text-ink-soft hover:border-primary/40 hover:text-primary-deep'
-                                "
-                                @click="selectRoutineStatus(statusOption.value)"
-                            >
-                                {{ statusOption.label }}
-                            </button>
-                        </div>
+                            {{ statusOption.label }}
+                        </button>
                     </div>
+
+                    <span class="px-2 text-xs font-semibold text-ink-soft">
+                        {{ routines.length }} {{ routines.length === 1 ? 'carona' : 'caronas' }}
+                    </span>
                 </div>
 
-                <!-- Estado Vazio -->
-                <WeGoInfoBanner
+                <!-- Estado vazio -->
+                <p
                     v-if="routines.length === 0"
-                    tone="sky"
-                    title="Nenhuma carona encontrada"
-                    description="Não há caronas ou rotinas cadastradas para o filtro selecionado."
-                />
+                    class="wego-card-calm px-6 py-10 text-center text-sm font-medium text-ink-soft"
+                >
+                    Nenhuma carona encontrada.
+                </p>
 
                 <template v-else>
-                    <!-- MOBILE (< md): Cards estruturados com ícones grandes 48×48 (zero overflow em 320px) -->
+                    <!-- MOBILE (< md): Cards limpos estilo BlaBlaCar (zero overflow em 320px) -->
                     <div class="space-y-3 md:hidden">
                         <article
                             v-for="routine in routines"
                             :key="`mobile-routine-${routine.id}`"
-                            class="wego-card-calm min-w-0 space-y-3.5 p-4"
-                            :class="routine.is_active ? '' : 'opacity-85'"
+                            class="wego-card-calm min-w-0 space-y-3 p-4"
+                            :class="routine.is_active ? '' : 'opacity-80'"
                         >
                             <div class="flex min-w-0 items-start gap-3">
                                 <span
@@ -1174,60 +974,58 @@ function isLastAdmin(user) {
                                     <UserRound v-else class="h-6 w-6" :stroke-width="2" />
                                 </span>
 
-                                <div class="min-w-0 flex-1 space-y-1">
-                                    <div class="flex flex-wrap items-center gap-1.5">
-                                        <WeGoBadgeStatus
-                                            :tone="routine.role_in_routine === 'driver' ? 'motorista' : 'passageiro'"
-                                            size="sm"
-                                            :label="routine.role_label"
-                                        />
-                                        <WeGoBadgeStatus
-                                            :tone="routine.is_active ? 'confirmado' : 'cancelado'"
-                                            size="sm"
-                                            :label="routine.is_active ? 'Ativa' : 'Pausada'"
-                                        />
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex items-start justify-between gap-2">
+                                        <h3 class="break-words font-display text-base font-extrabold text-ink">
+                                            {{ routine.title }}
+                                        </h3>
+                                        <span class="inline-flex shrink-0 items-center gap-1 rounded-full bg-surface px-2.5 py-0.5 text-xs font-bold text-ink">
+                                            <Clock class="h-3.5 w-3.5 text-primary" :stroke-width="2" aria-hidden="true" />
+                                            {{ routine.departure_time }}
+                                        </span>
                                     </div>
-                                    <h3 class="break-words font-display text-base font-extrabold text-ink">
-                                        {{ routine.title }}
-                                    </h3>
-                                    <p v-if="routine.user" class="break-all text-xs text-ink-soft">
-                                        Por <strong class="text-ink">{{ routine.user.name }}</strong> ·
-                                        {{ routine.user.email }}
+                                    <p v-if="routine.user" class="mt-0.5 break-all text-xs text-ink-soft">
+                                        {{ routine.user.name }}
                                     </p>
                                 </div>
                             </div>
 
-                            <!-- Origem e Destino -->
-                            <div class="space-y-2 rounded-wego-input bg-surface p-3 text-xs">
-                                <div class="flex items-start gap-2">
-                                    <span
-                                        class="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-primary"
-                                        aria-hidden="true"
-                                    />
-                                    <span class="min-w-0 break-words text-ink">
-                                        {{ routine.origin_label }}
-                                    </span>
+                            <!-- Conector vertical ● Origem → ■ Destino -->
+                            <div class="flex gap-2.5 rounded-wego-input bg-surface p-3 text-xs">
+                                <div class="flex flex-col items-center pt-1" aria-hidden="true">
+                                    <span class="h-2.5 w-2.5 rounded-full bg-primary" />
+                                    <span class="my-1 h-4 w-px bg-line" />
+                                    <span class="h-2.5 w-2.5 rounded-[3px] bg-sky-ink" />
                                 </div>
-                                <div class="flex items-start gap-2">
-                                    <MapPin
-                                        class="mt-0.5 h-4 w-4 shrink-0 text-sky-ink"
-                                        :stroke-width="2"
-                                        aria-hidden="true"
-                                    />
-                                    <span class="min-w-0 break-words text-ink">
+                                <div class="min-w-0 flex-1 space-y-2">
+                                    <p class="break-words font-medium text-ink">
+                                        {{ routine.origin_label }}
+                                    </p>
+                                    <p class="break-words text-ink-soft">
                                         {{ routine.destination_label }}
-                                    </span>
+                                    </p>
                                 </div>
                             </div>
 
-                            <!-- Metadados: Horário, Vagas e Raio de Desvio -->
-                            <div class="flex flex-wrap items-center gap-2 text-xs font-semibold">
-                                <span class="inline-flex items-center gap-1 rounded-full bg-surface px-3 py-1 text-ink">
-                                    <Clock class="h-3.5 w-3.5 text-primary" :stroke-width="2" aria-hidden="true" />
-                                    {{ routine.departure_time }}
+                            <div class="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
+                                <WeGoBadgeStatus
+                                    :tone="routine.role_in_routine === 'driver' ? 'motorista' : 'passageiro'"
+                                    size="sm"
+                                    :label="routine.role_label"
+                                />
+                                <WeGoBadgeStatus
+                                    :tone="routine.is_active ? 'confirmado' : 'cancelado'"
+                                    size="sm"
+                                    :label="routine.is_active ? 'Ativa' : 'Pausada'"
+                                />
+                                <span
+                                    v-if="routine.role_in_routine === 'driver'"
+                                    class="inline-flex items-center gap-1 rounded-full border border-warn/25 bg-pastel-butter px-2.5 py-0.5 text-[11px] text-amber-900"
+                                >
+                                    <Route class="h-3 w-3 shrink-0" :stroke-width="2" aria-hidden="true" />
+                                    {{ formatDetourShort(routine.detour_radius_km) }}
                                 </span>
-
-                                <span class="rounded-full bg-surface px-3 py-1 text-ink">
+                                <span class="rounded-full bg-surface px-2.5 py-0.5 text-[11px] text-ink-soft">
                                     {{ routine.seats }}
                                     {{
                                         routine.role_in_routine === 'driver'
@@ -1239,14 +1037,6 @@ function isLastAdmin(user) {
                                               : 'lugares'
                                     }}
                                 </span>
-
-                                <span
-                                    v-if="routine.role_in_routine === 'driver'"
-                                    class="inline-flex items-center gap-1 rounded-full border border-warn/25 bg-pastel-butter px-3 py-1 text-amber-900"
-                                >
-                                    <Route class="h-3.5 w-3.5 shrink-0" :stroke-width="2" aria-hidden="true" />
-                                    {{ formatDetourKm(routine.detour_radius_km) }}
-                                </span>
                             </div>
 
                             <DayChips
@@ -1256,41 +1046,33 @@ function isLastAdmin(user) {
                                 compact
                             />
 
-                            <div class="flex flex-col gap-2 border-t border-line pt-3">
-                                <span class="text-xs text-ink-soft">
-                                    Criada em {{ formatDateBr(routine.created_at) }}
-                                </span>
-
-                                <WeGoButton
-                                    :variant="routine.is_active ? 'secondary' : 'accent'"
-                                    size="sm"
-                                    block
-                                    :loading="togglingRoutineId === routine.id"
-                                    :disabled="togglingRoutineId === routine.id"
-                                    @click="toggleRoutine(routine)"
-                                >
-                                    <PauseCircle
-                                        v-if="routine.is_active && togglingRoutineId !== routine.id"
-                                        class="h-4 w-4 shrink-0"
-                                        :stroke-width="2"
-                                        aria-hidden="true"
-                                    />
-                                    <PlayCircle
-                                        v-else-if="togglingRoutineId !== routine.id"
-                                        class="h-4 w-4 shrink-0"
-                                        :stroke-width="2"
-                                        aria-hidden="true"
-                                    />
-                                    <span v-if="togglingRoutineId === routine.id">Atualizando...</span>
-                                    <span v-else>
-                                        {{ routine.is_active ? 'Pausar carona' : 'Ativar carona' }}
-                                    </span>
-                                </WeGoButton>
-                            </div>
+                            <WeGoButton
+                                :variant="routine.is_active ? 'secondary' : 'accent'"
+                                size="sm"
+                                block
+                                :loading="togglingRoutineId === routine.id"
+                                :disabled="togglingRoutineId === routine.id"
+                                @click="toggleRoutine(routine)"
+                            >
+                                <PauseCircle
+                                    v-if="routine.is_active && togglingRoutineId !== routine.id"
+                                    class="h-4 w-4 shrink-0"
+                                    :stroke-width="2"
+                                    aria-hidden="true"
+                                />
+                                <PlayCircle
+                                    v-else-if="togglingRoutineId !== routine.id"
+                                    class="h-4 w-4 shrink-0"
+                                    :stroke-width="2"
+                                    aria-hidden="true"
+                                />
+                                <span v-if="togglingRoutineId === routine.id">Atualizando...</span>
+                                <span v-else>{{ routine.is_active ? 'Pausar' : 'Ativar' }}</span>
+                            </WeGoButton>
                         </article>
                     </div>
 
-                    <!-- DESKTOP (>= md): Tabela semântica acessível com scroll seguro -->
+                    <!-- DESKTOP (>= md): Tabela semântica acessível -->
                     <div class="hidden md:block">
                         <div
                             class="max-w-full overflow-x-auto rounded-wego-card border border-line bg-white/95 shadow-wego-card focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
@@ -1301,11 +1083,11 @@ function isLastAdmin(user) {
                             <table class="min-w-full divide-y divide-line text-left">
                                 <thead class="bg-surface/90">
                                     <tr class="font-body text-xs font-bold uppercase tracking-wider text-ink-soft">
-                                        <th scope="col" class="px-5 py-3.5">Rotina e responsável</th>
-                                        <th scope="col" class="px-4 py-3.5">Tipo e status</th>
+                                        <th scope="col" class="px-5 py-3.5">Carona</th>
                                         <th scope="col" class="px-4 py-3.5">Trajeto</th>
-                                        <th scope="col" class="px-4 py-3.5">Horário, vagas e desvio</th>
-                                        <th scope="col" class="px-5 py-3.5 text-right">Moderação</th>
+                                        <th scope="col" class="px-4 py-3.5">Detalhes</th>
+                                        <th scope="col" class="px-4 py-3.5">Status</th>
+                                        <th scope="col" class="px-5 py-3.5 text-right">Ação</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-line text-sm">
@@ -1315,7 +1097,7 @@ function isLastAdmin(user) {
                                         class="transition-colors hover:bg-canvas/80"
                                         :class="routine.is_active ? '' : 'opacity-80'"
                                     >
-                                        <td class="max-w-[260px] px-5 py-4 align-top">
+                                        <td class="max-w-[230px] px-5 py-3.5 align-top">
                                             <div class="flex items-start gap-3">
                                                 <span
                                                     class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border"
@@ -1337,18 +1119,68 @@ function isLastAdmin(user) {
                                                     <p class="font-semibold text-ink">
                                                         {{ routine.title }}
                                                     </p>
-                                                    <p v-if="routine.user" class="mt-0.5 text-xs text-ink-soft">
-                                                        <strong class="text-ink">{{ routine.user.name }}</strong>
-                                                        · {{ routine.user.email }}
-                                                    </p>
-                                                    <p class="mt-0.5 text-xs text-ink-soft">
-                                                        Criada em {{ formatDateBr(routine.created_at) }}
+                                                    <p v-if="routine.user" class="mt-0.5 truncate text-xs text-ink-soft">
+                                                        {{ routine.user.name }}
                                                     </p>
                                                 </div>
                                             </div>
                                         </td>
 
-                                        <td class="whitespace-nowrap px-4 py-4 align-top">
+                                        <td class="max-w-[280px] px-4 py-3.5 align-top text-xs">
+                                            <div class="flex gap-2">
+                                                <div class="flex flex-col items-center pt-1" aria-hidden="true">
+                                                    <span class="h-2 w-2 rounded-full bg-primary" />
+                                                    <span class="my-0.5 h-3.5 w-px bg-line" />
+                                                    <span class="h-2 w-2 rounded-[2px] bg-sky-ink" />
+                                                </div>
+                                                <div class="min-w-0 space-y-1.5">
+                                                    <p class="truncate font-medium text-ink">
+                                                        {{ routine.origin_label }}
+                                                    </p>
+                                                    <p class="truncate text-ink-soft">
+                                                        {{ routine.destination_label }}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                        </td>
+
+                                        <td class="px-4 py-3.5 align-top text-xs">
+                                            <div class="space-y-1.5">
+                                                <div class="flex flex-wrap items-center gap-1.5 font-semibold">
+                                                    <span class="inline-flex items-center gap-1 rounded-full bg-surface px-2.5 py-0.5 text-ink">
+                                                        <Clock class="h-3.5 w-3.5 text-primary" :stroke-width="2" aria-hidden="true" />
+                                                        {{ routine.departure_time }}
+                                                    </span>
+                                                    <span
+                                                        v-if="routine.role_in_routine === 'driver'"
+                                                        class="inline-flex items-center gap-1 rounded-full border border-warn/25 bg-pastel-butter px-2.5 py-0.5 text-amber-900"
+                                                    >
+                                                        <Route class="h-3 w-3 shrink-0" :stroke-width="2" aria-hidden="true" />
+                                                        {{ formatDetourShort(routine.detour_radius_km) }}
+                                                    </span>
+                                                    <span class="rounded-full bg-surface px-2.5 py-0.5 text-ink-soft">
+                                                        {{ routine.seats }}
+                                                        {{
+                                                            routine.role_in_routine === 'driver'
+                                                                ? routine.seats === 1
+                                                                    ? 'vaga'
+                                                                    : 'vagas'
+                                                                : routine.seats === 1
+                                                                  ? 'lugar'
+                                                                  : 'lugares'
+                                                        }}
+                                                    </span>
+                                                </div>
+                                                <DayChips
+                                                    v-if="routine.days_of_week?.length"
+                                                    :days="routine.days_of_week"
+                                                    :options="dayOptions"
+                                                    compact
+                                                />
+                                            </div>
+                                        </td>
+
+                                        <td class="whitespace-nowrap px-4 py-3.5 align-top">
                                             <div class="flex flex-col items-start gap-1.5">
                                                 <WeGoBadgeStatus
                                                     :tone="
@@ -1367,65 +1199,7 @@ function isLastAdmin(user) {
                                             </div>
                                         </td>
 
-                                        <td class="max-w-[280px] px-4 py-4 align-top text-xs">
-                                            <div class="space-y-1.5">
-                                                <p class="flex items-start gap-1.5 text-ink">
-                                                    <span
-                                                        class="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary"
-                                                        aria-hidden="true"
-                                                    />
-                                                    <span>{{ routine.origin_label }}</span>
-                                                </p>
-                                                <p class="flex items-start gap-1.5 text-ink-soft">
-                                                    <MapPin
-                                                        class="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-ink"
-                                                        :stroke-width="2"
-                                                        aria-hidden="true"
-                                                    />
-                                                    <span>{{ routine.destination_label }}</span>
-                                                </p>
-                                            </div>
-                                        </td>
-
-                                        <td class="px-4 py-4 align-top text-xs">
-                                            <div class="space-y-2">
-                                                <div class="flex flex-wrap items-center gap-1.5 font-semibold">
-                                                    <span class="inline-flex items-center gap-1 rounded-full bg-surface px-2.5 py-0.5 text-ink">
-                                                        <Clock class="h-3.5 w-3.5 text-primary" :stroke-width="2" aria-hidden="true" />
-                                                        {{ routine.departure_time }}
-                                                    </span>
-                                                    <span class="rounded-full bg-surface px-2.5 py-0.5 text-ink">
-                                                        {{ routine.seats }}
-                                                        {{
-                                                            routine.role_in_routine === 'driver'
-                                                                ? routine.seats === 1
-                                                                    ? 'vaga'
-                                                                    : 'vagas'
-                                                                : routine.seats === 1
-                                                                  ? 'lugar'
-                                                                  : 'lugares'
-                                                        }}
-                                                    </span>
-                                                </div>
-
-                                                <span
-                                                    v-if="routine.role_in_routine === 'driver'"
-                                                    class="inline-flex items-center gap-1 rounded-full border border-warn/25 bg-pastel-butter px-2.5 py-0.5 font-semibold text-amber-900"
-                                                >
-                                                    <Route class="h-3.5 w-3.5 shrink-0" :stroke-width="2" aria-hidden="true" />
-                                                    {{ formatDetourKm(routine.detour_radius_km) }}
-                                                </span>
-
-                                                <DayChips
-                                                    v-if="routine.days_of_week?.length"
-                                                    :days="routine.days_of_week"
-                                                    :options="dayOptions"
-                                                    compact
-                                                />
-                                            </div>
-                                        </td>
-
-                                        <td class="whitespace-nowrap px-5 py-4 align-top text-right">
+                                        <td class="whitespace-nowrap px-5 py-3.5 align-top text-right">
                                             <WeGoButton
                                                 :variant="routine.is_active ? 'secondary' : 'accent'"
                                                 size="sm"
@@ -1446,10 +1220,10 @@ function isLastAdmin(user) {
                                                     aria-hidden="true"
                                                 />
                                                 <span v-if="togglingRoutineId === routine.id">
-                                                    Atualizando...
+                                                    Salvando...
                                                 </span>
                                                 <span v-else>
-                                                    {{ routine.is_active ? 'Pausar carona' : 'Ativar carona' }}
+                                                    {{ routine.is_active ? 'Pausar' : 'Ativar' }}
                                                 </span>
                                             </WeGoButton>
                                         </td>
@@ -1461,5 +1235,62 @@ function isLastAdmin(user) {
                 </template>
             </div>
         </section>
+
+        <!-- Popup centralizado de confirmação para alteração de papel RBAC -->
+        <WeGoConfirmModal
+            :show="Boolean(pendingUser)"
+            :tone="pendingRoleAction.tone"
+            :title="pendingRoleAction.title"
+            :description="pendingRoleAction.description"
+            :confirm-label="pendingRoleAction.confirmLabel"
+            cancel-label="Cancelar"
+            :processing="Boolean(pendingUser && updatingUserId === pendingUser.id)"
+            @confirm="confirmToggleUserRole"
+            @close="closeRoleConfirm"
+        >
+            <template #icon>
+                <ShieldCheck
+                    v-if="pendingRoleAction.isPromoting"
+                    class="h-7 w-7"
+                    :stroke-width="2"
+                />
+                <ShieldAlert v-else class="h-7 w-7" :stroke-width="2" />
+            </template>
+
+            <div
+                v-if="pendingUser"
+                class="rounded-wego-input border border-line bg-surface/90 p-3.5"
+            >
+                <div class="flex min-w-0 items-center gap-3">
+                    <WeGoAvatar
+                        :name="pendingUser.name"
+                        :tone="pendingUser.role === 'ADMIN' ? 'primary' : 'sky'"
+                        size="sm"
+                    />
+                    <div class="min-w-0 flex-1">
+                        <p class="truncate font-display text-sm font-extrabold text-ink">
+                            {{ pendingUser.name }}
+                        </p>
+                        <p class="break-all text-xs text-ink-soft">
+                            {{ pendingUser.email }}
+                        </p>
+                    </div>
+                </div>
+
+                <div class="mt-3 flex flex-wrap items-center justify-center gap-2 border-t border-line pt-3 text-xs font-semibold">
+                    <WeGoBadgeStatus
+                        :tone="pendingUser.role === 'ADMIN' ? 'info' : 'neutro'"
+                        size="sm"
+                        :label="pendingUser.role_label"
+                    />
+                    <ArrowRight class="h-4 w-4 text-ink-soft" aria-hidden="true" />
+                    <WeGoBadgeStatus
+                        :tone="pendingRoleAction.isPromoting ? 'info' : 'neutro'"
+                        size="sm"
+                        :label="pendingRoleAction.isPromoting ? 'Administrador' : 'Usuário'"
+                    />
+                </div>
+            </div>
+        </WeGoConfirmModal>
     </AuthenticatedLayout>
 </template>

@@ -38,8 +38,8 @@ const closeModal = () => {
 </script>
 
 <template>
-    <section class="space-y-5">
-        <header class="flex items-start gap-3.5">
+    <section class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex items-center gap-3.5">
             <div
                 class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-danger/20 bg-pastel-rose text-danger shadow-sm"
                 aria-hidden="true"
@@ -49,50 +49,29 @@ const closeModal = () => {
 
             <div class="min-w-0">
                 <h2 class="wego-title text-danger">Excluir conta</h2>
-                <p class="wego-support mt-1 leading-relaxed">
-                    Ao excluir sua conta, todas as suas rotinas, solicitações e dados vinculados
-                    serão removidos permanentemente. Essa ação não pode ser desfeita.
-                </p>
+                <p class="wego-support mt-0.5">Remove sua conta e dados permanentemente.</p>
             </div>
-        </header>
-
-        <div>
-            <WeGoButton
-                variant="danger"
-                class="w-full sm:w-auto"
-                @click="confirmUserDeletion"
-            >
-                <Trash2 class="h-4 w-4" :stroke-width="2" aria-hidden="true" />
-                <span>Excluir minha conta</span>
-            </WeGoButton>
         </div>
+
+        <WeGoButton
+            variant="danger"
+            class="w-full shrink-0 sm:w-auto"
+            @click="confirmUserDeletion"
+        >
+            <Trash2 class="h-4 w-4" :stroke-width="2" aria-hidden="true" />
+            <span>Excluir conta</span>
+        </WeGoButton>
 
         <Modal
             :show="confirmingUserDeletion"
             max-width="md"
-            title="Confirmar exclusão da conta"
+            title="Excluir conta"
             @close="closeModal"
         >
-            <form class="space-y-5 p-5 sm:p-6" @submit.prevent="deleteUser">
-                <div
-                    class="flex items-start gap-3.5 rounded-wego-card border border-danger/20 bg-pastel-rose/75 p-4"
-                >
-                    <div
-                        class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-danger/15 bg-white/90 text-danger shadow-sm"
-                        aria-hidden="true"
-                    >
-                        <AlertTriangle class="h-6 w-6" :stroke-width="2" />
-                    </div>
-                    <div class="min-w-0">
-                        <p class="font-display text-sm font-extrabold text-danger">
-                            Esta ação é permanente
-                        </p>
-                        <p class="wego-support mt-1 text-ink">
-                            Todos os seus dados e registros de caronas serão removidos. Informe sua
-                            senha atual para confirmar.
-                        </p>
-                    </div>
-                </div>
+            <form class="space-y-4 p-5 sm:p-6" @submit.prevent="deleteUser">
+                <p class="wego-body text-ink-soft">
+                    Essa ação é permanente. Digite sua senha para confirmar.
+                </p>
 
                 <div>
                     <label
@@ -109,7 +88,7 @@ const closeModal = () => {
                         v-model="form.password"
                         name="password"
                         autocomplete="current-password"
-                        placeholder="Digite sua senha para confirmar"
+                        placeholder="Sua senha atual"
                         required
                         :has-error="Boolean(form.errors.password)"
                         @enter="deleteUser"
@@ -135,13 +114,7 @@ const closeModal = () => {
                         :loading="form.processing"
                         :disabled="form.processing"
                     >
-                        <Trash2
-                            v-if="!form.processing"
-                            class="h-4 w-4"
-                            :stroke-width="2"
-                            aria-hidden="true"
-                        />
-                        <span>Confirmar exclusão</span>
+                        <span>Excluir</span>
                     </WeGoButton>
                 </div>
             </form>

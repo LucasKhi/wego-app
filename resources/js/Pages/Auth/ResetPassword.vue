@@ -27,6 +27,10 @@ const form = useForm({
     password_confirmation: '',
 });
 
+const showChecklist = computed(
+    () => form.password.length > 0 || Boolean(form.errors.password),
+);
+
 const confirmationStatus = computed(() => {
     if (!form.password_confirmation) {
         return null;
@@ -46,7 +50,7 @@ const submit = () => {
     <GuestLayout>
         <Head title="Redefinir senha" />
 
-        <header class="mb-6 flex items-start gap-3.5">
+        <header class="mb-6 flex items-center gap-3.5">
             <div
                 class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-primary/15 bg-pastel-lavender text-primary shadow-sm"
                 aria-hidden="true"
@@ -54,12 +58,7 @@ const submit = () => {
                 <KeyRound class="h-6 w-6" :stroke-width="2" />
             </div>
 
-            <div class="min-w-0">
-                <h1 class="wego-display">Criar nova senha</h1>
-                <p class="wego-support mt-1">
-                    Defina uma nova senha forte para retomar o acesso à sua conta.
-                </p>
-            </div>
+            <h1 class="wego-display">Nova senha</h1>
         </header>
 
         <form class="space-y-4" @submit.prevent="submit">
@@ -90,13 +89,14 @@ const submit = () => {
                     id="password"
                     v-model="form.password"
                     autocomplete="new-password"
-                    placeholder="Crie uma nova senha forte"
+                    placeholder="Crie uma nova senha"
                     required
                     :has-error="Boolean(form.errors.password)"
-                    aria-describedby="reset-password-checklist"
+                    :aria-describedby="showChecklist ? 'reset-password-checklist' : undefined"
                 />
 
                 <PasswordStrengthChecklist
+                    v-if="showChecklist"
                     id="reset-password-checklist"
                     :password="form.password"
                 />
@@ -109,7 +109,7 @@ const submit = () => {
                     for="password_confirmation"
                     class="mb-1.5 block font-body text-wego-label font-semibold text-ink"
                 >
-                    Confirmar nova senha
+                    Confirmar senha
                     <span class="ml-0.5 text-danger" aria-hidden="true">*</span>
                 </label>
 
@@ -128,19 +128,19 @@ const submit = () => {
                 <p
                     v-if="confirmationStatus === 'match'"
                     role="status"
-                    class="mt-2 inline-flex items-center gap-1.5 font-body text-wego-support font-semibold text-accent-deep"
+                    class="mt-1.5 inline-flex items-center gap-1.5 font-body text-xs font-semibold text-accent-deep"
                 >
                     <CheckCircle2 class="h-4 w-4 shrink-0 text-accent-deep" aria-hidden="true" />
-                    <span>As senhas conferem.</span>
+                    <span>Senhas iguais</span>
                 </p>
 
                 <p
                     v-else-if="confirmationStatus === 'mismatch'"
                     role="alert"
-                    class="mt-2 inline-flex items-center gap-1.5 font-body text-wego-support font-semibold text-danger"
+                    class="mt-1.5 inline-flex items-center gap-1.5 font-body text-xs font-semibold text-danger"
                 >
                     <AlertCircle class="h-4 w-4 shrink-0 text-danger" aria-hidden="true" />
-                    <span>A confirmação de senha ainda não confere.</span>
+                    <span>As senhas não conferem</span>
                 </p>
 
                 <InputError
@@ -157,13 +157,7 @@ const submit = () => {
                     :loading="form.processing"
                     :disabled="form.processing"
                 >
-                    <KeyRound
-                        v-if="!form.processing"
-                        class="h-5 w-5"
-                        :stroke-width="2"
-                        aria-hidden="true"
-                    />
-                    <span>{{ form.processing ? 'Redefinindo...' : 'Salvar nova senha' }}</span>
+                    <span>{{ form.processing ? 'Salvando...' : 'Salvar senha' }}</span>
                 </WeGoButton>
             </div>
         </form>

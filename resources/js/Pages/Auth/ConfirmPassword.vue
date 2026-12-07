@@ -4,7 +4,7 @@ import InputError from '@/Components/InputError.vue';
 import PasswordInput from '@/Components/PasswordInput.vue';
 import GuestLayout from '@/Layouts/GuestLayout.vue';
 import { Head, useForm } from '@inertiajs/vue3';
-import { ShieldAlert, ShieldCheck } from 'lucide-vue-next';
+import { ShieldAlert } from 'lucide-vue-next';
 
 const form = useForm({
     password: '',
@@ -21,7 +21,7 @@ const submit = () => {
     <GuestLayout>
         <Head title="Confirmar senha" />
 
-        <header class="mb-6 flex items-start gap-3.5">
+        <header class="mb-6 flex items-center gap-3.5">
             <div
                 class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-warn/20 bg-pastel-butter text-warn shadow-sm"
                 aria-hidden="true"
@@ -30,11 +30,8 @@ const submit = () => {
             </div>
 
             <div class="min-w-0">
-                <h1 class="wego-display">Confirme sua senha</h1>
-                <p class="wego-support mt-1">
-                    Esta é uma área protegida da plataforma. Informe sua senha atual para continuar
-                    com segurança.
-                </p>
+                <h1 class="wego-display">Confirmar senha</h1>
+                <p class="wego-support mt-0.5">Digite sua senha para continuar.</p>
             </div>
         </header>
 
@@ -52,7 +49,7 @@ const submit = () => {
                     id="password"
                     v-model="form.password"
                     autocomplete="current-password"
-                    placeholder="Digite sua senha atual"
+                    placeholder="Sua senha atual"
                     required
                     autofocus
                     :has-error="Boolean(form.errors.password)"
@@ -68,13 +65,7 @@ const submit = () => {
                 :loading="form.processing"
                 :disabled="form.processing"
             >
-                <ShieldCheck
-                    v-if="!form.processing"
-                    class="h-5 w-5"
-                    :stroke-width="2"
-                    aria-hidden="true"
-                />
-                <span>{{ form.processing ? 'Confirmando...' : 'Confirmar senha' }}</span>
+                <span>{{ form.processing ? 'Confirmando...' : 'Confirmar' }}</span>
             </WeGoButton>
         </form>
     </GuestLayout>

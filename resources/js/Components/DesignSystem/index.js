@@ -4,6 +4,7 @@ export { default as WeGoButton } from './WeGoButton.vue';
 export { default as WeGoCardPessoa } from './WeGoCardPessoa.vue';
 export { default as WeGoCardTrajeto } from './WeGoCardTrajeto.vue';
 export { default as WeGoChipDay } from './WeGoChipDay.vue';
+export { default as WeGoConfirmModal } from './WeGoConfirmModal.vue';
 export { default as WeGoInfoBanner } from './WeGoInfoBanner.vue';
 export { default as WeGoInput } from './WeGoInput.vue';
 export { default as WeGoLogo } from './WeGoLogo.vue';

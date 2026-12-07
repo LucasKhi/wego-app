@@ -6,6 +6,7 @@ import {
     WeGoCardPessoa,
     WeGoCardTrajeto,
     WeGoChipDay,
+    WeGoConfirmModal,
     WeGoInfoBanner,
     WeGoInput,
     WeGoLogo,
@@ -20,6 +21,7 @@ const sampleName = ref('Ana Paula');
 const selectedDays = ref(['Seg', 'Ter', 'Qua', 'Qui', 'Sex']);
 const allDays = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 const showPreviewModal = ref(false);
+const showConfirmPreview = ref(false);
 
 function toggleDay(day) {
     const idx = selectedDays.value.indexOf(day);
@@ -210,6 +212,9 @@ const pastelTokens = [
                             <WeGoButton variant="glass" @click="showPreviewModal = true">
                                 Testar Bottom Sheet
                             </WeGoButton>
+                            <WeGoButton variant="danger" @click="showConfirmPreview = true">
+                                Testar Popup de Confirmação
+                            </WeGoButton>
                         </div>
                     </div>
 
@@ -347,5 +352,16 @@ const pastelTokens = [
                 <WeGoButton block @click="showPreviewModal = false">Entendi</WeGoButton>
             </div>
         </Modal>
+
+        <WeGoConfirmModal
+            :show="showConfirmPreview"
+            tone="danger"
+            title="Remover rotina de carona?"
+            description="Esta ação remove permanentemente a rotina selecionada e não pode ser desfeita."
+            confirm-label="Sim, remover"
+            cancel-label="Voltar"
+            @close="showConfirmPreview = false"
+            @confirm="showConfirmPreview = false"
+        />
     </div>
 </template>

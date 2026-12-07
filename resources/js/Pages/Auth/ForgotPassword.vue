@@ -4,7 +4,7 @@ import WeGoInfoBanner from '@/Components/DesignSystem/WeGoInfoBanner.vue';
 import WeGoInput from '@/Components/DesignSystem/WeGoInput.vue';
 import GuestLayout from '@/Layouts/GuestLayout.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import { ArrowLeft, KeyRound, Mail } from 'lucide-vue-next';
+import { ArrowLeft, KeyRound } from 'lucide-vue-next';
 
 defineProps({
     status: {
@@ -24,9 +24,9 @@ const submit = () => {
 
 <template>
     <GuestLayout>
-        <Head title="Esqueci minha senha" />
+        <Head title="Recuperar senha" />
 
-        <header class="mb-6 flex items-start gap-3.5">
+        <header class="mb-6 flex items-center gap-3.5">
             <div
                 class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-sky-ink/15 bg-pastel-sky text-sky-ink shadow-sm"
                 aria-hidden="true"
@@ -36,10 +36,7 @@ const submit = () => {
 
             <div class="min-w-0">
                 <h1 class="wego-display">Recuperar senha</h1>
-                <p class="wego-support mt-1">
-                    Informe o e-mail cadastrado na sua conta e enviaremos um link para você criar
-                    uma nova senha com segurança.
-                </p>
+                <p class="wego-support mt-0.5">Enviaremos um link para o seu e-mail.</p>
             </div>
         </header>
 
@@ -69,10 +66,7 @@ const submit = () => {
                 :loading="form.processing"
                 :disabled="form.processing"
             >
-                <Mail v-if="!form.processing" class="h-5 w-5" :stroke-width="2" aria-hidden="true" />
-                <span>
-                    {{ form.processing ? 'Enviando link...' : 'Enviar link de redefinição' }}
-                </span>
+                <span>{{ form.processing ? 'Enviando...' : 'Enviar link' }}</span>
             </WeGoButton>
         </form>
 

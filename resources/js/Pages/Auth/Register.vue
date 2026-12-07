@@ -5,7 +5,6 @@ import InputError from '@/Components/InputError.vue';
 import PasswordInput from '@/Components/PasswordInput.vue';
 import PasswordStrengthChecklist from '@/Components/PasswordStrengthChecklist.vue';
 import GuestLayout from '@/Layouts/GuestLayout.vue';
-import { evaluatePassword } from '@/utils/passwordPolicy';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { AlertCircle, CheckCircle2, UserPlus } from 'lucide-vue-next';
 import { computed } from 'vue';
@@ -17,7 +16,9 @@ const form = useForm({
     password_confirmation: '',
 });
 
-const passwordEvaluation = computed(() => evaluatePassword(form.password));
+const showChecklist = computed(
+    () => form.password.length > 0 || Boolean(form.errors.password),
+);
 
 const confirmationStatus = computed(() => {
     if (!form.password_confirmation) {
@@ -38,7 +39,7 @@ const submit = () => {
     <GuestLayout>
         <Head title="Criar conta" />
 
-        <header class="mb-6 flex items-start gap-3.5">
+        <header class="mb-6 flex items-center gap-3.5">
             <div
                 class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-accent-deep/15 bg-pastel-sage text-accent-deep shadow-sm"
                 aria-hidden="true"
@@ -46,12 +47,7 @@ const submit = () => {
                 <UserPlus class="h-6 w-6" :stroke-width="2" />
             </div>
 
-            <div class="min-w-0">
-                <h1 class="wego-display">Crie sua conta no WeGo</h1>
-                <p class="wego-support mt-1">
-                    Com uma única conta você pode oferecer e solicitar caronas na sua rotina diária.
-                </p>
-            </div>
+            <h1 class="wego-display">Criar conta</h1>
         </header>
 
         <form class="space-y-4" @submit.prevent="submit">
@@ -60,7 +56,7 @@ const submit = () => {
                 v-model="form.name"
                 name="name"
                 type="text"
-                label="Nome completo"
+                label="Nome"
                 placeholder="Seu nome completo"
                 autocomplete="name"
                 required
@@ -78,7 +74,6 @@ const submit = () => {
                 placeholder="voce@exemplo.com.br"
                 autocomplete="username"
                 required
-                hint="Enviaremos um código de 6 dígitos para confirmar este e-mail."
                 :error="form.errors.email"
             />
 
@@ -98,10 +93,11 @@ const submit = () => {
                     placeholder="Crie uma senha forte"
                     required
                     :has-error="Boolean(form.errors.password)"
-                    aria-describedby="register-password-checklist"
+                    :aria-describedby="showChecklist ? 'register-password-checklist' : undefined"
                 />
 
                 <PasswordStrengthChecklist
+                    v-if="showChecklist"
                     id="register-password-checklist"
                     :password="form.password"
                 />
@@ -122,7 +118,7 @@ const submit = () => {
                     id="password_confirmation"
                     v-model="form.password_confirmation"
                     autocomplete="new-password"
-                    placeholder="Repita a senha informada"
+                    placeholder="Repita a senha"
                     required
                     :has-error="
                         Boolean(form.errors.password_confirmation) ||
@@ -133,19 +129,19 @@ const submit = () => {
                 <p
                     v-if="confirmationStatus === 'match'"
                     role="status"
-                    class="mt-2 inline-flex items-center gap-1.5 font-body text-wego-support font-semibold text-accent-deep"
+                    class="mt-1.5 inline-flex items-center gap-1.5 font-body text-xs font-semibold text-accent-deep"
                 >
                     <CheckCircle2 class="h-4 w-4 shrink-0 text-accent-deep" aria-hidden="true" />
-                    <span>As senhas conferem.</span>
+                    <span>Senhas iguais</span>
                 </p>
 
                 <p
                     v-else-if="confirmationStatus === 'mismatch'"
                     role="alert"
-                    class="mt-2 inline-flex items-center gap-1.5 font-body text-wego-support font-semibold text-danger"
+                    class="mt-1.5 inline-flex items-center gap-1.5 font-body text-xs font-semibold text-danger"
                 >
                     <AlertCircle class="h-4 w-4 shrink-0 text-danger" aria-hidden="true" />
-                    <span>A confirmação de senha ainda não confere.</span>
+                    <span>As senhas não conferem</span>
                 </p>
 
                 <InputError
@@ -162,37 +158,18 @@ const submit = () => {
                     :loading="form.processing"
                     :disabled="form.processing"
                 >
-                    <UserPlus
-                        v-if="!form.processing"
-                        class="h-5 w-5"
-                        :stroke-width="2"
-                        aria-hidden="true"
-                    />
-                    <span>
-                        {{
-                            form.processing
-                                ? 'Criando conta...'
-                                : 'Continuar e verificar e-mail'
-                        }}
-                    </span>
+                    <span>{{ form.processing ? 'Criando...' : 'Criar conta' }}</span>
                 </WeGoButton>
-
-                <p
-                    v-if="form.password && !passwordEvaluation.isValid"
-                    class="mt-2.5 text-center font-body text-wego-support text-ink-soft"
-                >
-                    Atenda todos os requisitos de senha acima para proteger sua conta.
-                </p>
             </div>
         </form>
 
         <div class="mt-6 border-t border-line pt-5 text-center font-body text-sm text-ink-soft">
-            <span>Já possui uma conta?</span>
+            <span>Já tem conta?</span>
             <Link
                 :href="route('login')"
                 class="ml-1 inline-flex min-h-[44px] items-center rounded-xl px-2 font-semibold text-primary-deep underline-offset-2 transition hover:bg-pastel-lavender hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
             >
-                Entrar agora
+                Entrar
             </Link>
         </div>
     </GuestLayout>

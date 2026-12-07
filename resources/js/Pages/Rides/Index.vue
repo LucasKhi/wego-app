@@ -1,7 +1,9 @@
 <script setup>
 import DayChips from '@/Components/DayChips.vue';
+import WeGoAvatar from '@/Components/DesignSystem/WeGoAvatar.vue';
 import WeGoBadgeStatus from '@/Components/DesignSystem/WeGoBadgeStatus.vue';
 import WeGoButton from '@/Components/DesignSystem/WeGoButton.vue';
+import WeGoConfirmModal from '@/Components/DesignSystem/WeGoConfirmModal.vue';
 import WeGoInfoBanner from '@/Components/DesignSystem/WeGoInfoBanner.vue';
 import Modal from '@/Components/Modal.vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
@@ -13,13 +15,9 @@ import {
     Car,
     Check,
     CheckCheck,
-    CheckCircle2,
-    Clock,
-    MapPin,
     Phone,
     Star,
     X,
-    XCircle,
 } from 'lucide-vue-next';
 import { ref } from 'vue';
 
@@ -41,6 +39,8 @@ defineProps({
 const activeTab = ref('requests');
 const reviewingTrip = ref(null);
 const reportingTrip = ref(null);
+const pendingConfirm = ref(null);
+const confirmingAction = ref(false);
 
 const reviewForm = useForm({
     ride_trip_id: null,
@@ -55,31 +55,112 @@ const incidentForm = useForm({
     description: '',
 });
 
-function respondRequest(requestId, decision) {
+function respondRequest(requestId, decision, idempotencyKey = null, callbacks = {}) {
     router.post(
         route('ride-requests.respond', requestId),
         { decision },
         {
             headers: {
-                'Idempotency-Key': generateIdempotencyKey(`resp_${requestId}_${decision}`),
+                'Idempotency-Key':
+                    idempotencyKey ?? generateIdempotencyKey(`resp_${requestId}_${decision}`),
             },
             preserveScroll: true,
+            ...callbacks,
         },
     );
 }
 
-function tripAction(tripId, actionName) {
+function tripAction(tripId, actionName, idempotencyKey = null, callbacks = {}) {
     const routeName = `ride-trips.${actionName}`;
     router.post(
         route(routeName, tripId),
         {},
         {
             headers: {
-                'Idempotency-Key': generateIdempotencyKey(`trip_${tripId}_${actionName}`),
+                'Idempotency-Key':
+                    idempotencyKey ?? generateIdempotencyKey(`trip_${tripId}_${actionName}`),
             },
             preserveScroll: true,
+            ...callbacks,
         },
     );
+}
+
+function openRequestConfirmModal(req, decision) {
+    const counterpartName = req.is_driver
+        ? req.passenger_routine.user?.name || 'o(a) passageiro(a)'
+        : req.driver_routine.user?.name || 'o(a) motorista';
+
+    if (decision === 'reject') {
+        pendingConfirm.value = {
+            kind: 'request',
+            id: req.id,
+            decision: 'reject',
+            idempotencyKey: generateIdempotencyKey(`resp_${req.id}_reject`),
+            tone: 'danger',
+            title: 'Recusar solicitação?',
+            description: `Recusar o pedido de carona com ${counterpartName}?`,
+            confirmLabel: 'Sim, recusar',
+            cancelLabel: 'Voltar',
+        };
+        return;
+    }
+
+    pendingConfirm.value = {
+        kind: 'request',
+        id: req.id,
+        decision: 'cancel',
+        idempotencyKey: generateIdempotencyKey(`resp_${req.id}_cancel`),
+        tone: 'danger',
+        title: 'Cancelar combinação?',
+        description: `Cancelar a combinação com ${counterpartName}?`,
+        confirmLabel: 'Sim, cancelar',
+        cancelLabel: 'Manter',
+    };
+}
+
+function openTripCancelModal(trip) {
+    const counterpartName = trip.counterpart?.name || 'seu parceiro';
+
+    pendingConfirm.value = {
+        kind: 'trip',
+        id: trip.id,
+        actionName: 'cancel',
+        idempotencyKey: generateIdempotencyKey(`trip_${trip.id}_cancel`),
+        tone: 'danger',
+        title: 'Cancelar viagem?',
+        description: `Cancelar a viagem de ${trip.scheduled_date} às ${trip.departure_time} com ${counterpartName}?`,
+        confirmLabel: 'Sim, cancelar',
+        cancelLabel: 'Manter',
+    };
+}
+
+function closeConfirmModal() {
+    if (confirmingAction.value) return;
+    pendingConfirm.value = null;
+}
+
+function executePendingConfirm() {
+    if (!pendingConfirm.value || confirmingAction.value) return;
+
+    const current = pendingConfirm.value;
+    confirmingAction.value = true;
+
+    const callbacks = {
+        onFinish: () => {
+            confirmingAction.value = false;
+        },
+        onSuccess: () => {
+            pendingConfirm.value = null;
+        },
+    };
+
+    if (current.kind === 'request') {
+        respondRequest(current.id, current.decision, current.idempotencyKey, callbacks);
+        return;
+    }
+
+    tripAction(current.id, current.actionName, current.idempotencyKey, callbacks);
 }
 
 function openReviewModal(trip) {
@@ -147,36 +228,18 @@ function statusBadgeTone(status) {
             return 'cancelado';
     }
 }
-
-function statusIconTileClass(status) {
-    switch (status) {
-        case 'accepted':
-        case 'confirmed':
-        case 'completed':
-            return 'border-accent-deep/20 bg-pastel-sage text-accent-deep';
-        case 'pending':
-        case 'scheduled':
-            return 'border-warn/20 bg-pastel-butter text-warn';
-        default:
-            return 'border-danger/20 bg-pastel-rose text-danger';
-    }
-}
 </script>
 
 <template>
-    <Head title="Minhas Caronas" />
+    <Head title="Minhas caronas" />
 
     <AuthenticatedLayout>
-        <section class="space-y-5">
+        <section class="space-y-4">
             <header>
-                <h1 class="wego-display">Minhas Caronas</h1>
-                <p class="wego-support mt-1">
-                    Acompanhe solicitações recorrentes, confirme presença e gerencie suas próximas
-                    viagens.
-                </p>
+                <h1 class="wego-display">Minhas caronas</h1>
             </header>
 
-            <!-- Segmented Tabs (Subtle Liquid Glass, >= 48px touch targets) -->
+            <!-- Segmented Control -->
             <div
                 role="tablist"
                 aria-label="Seções de caronas"
@@ -208,12 +271,12 @@ function statusIconTileClass(status) {
                             : 'text-ink-soft hover:bg-pastel-lavender/60 hover:text-ink'
                     "
                 >
-                    Próximas viagens ({{ trips.length }})
+                    Viagens ({{ trips.length }})
                 </button>
             </div>
 
             <!-- Requests Tab -->
-            <div v-if="activeTab === 'requests'" role="tabpanel" class="space-y-4">
+            <div v-if="activeTab === 'requests'" role="tabpanel" class="space-y-3.5">
                 <div
                     v-if="rideRequests.length === 0"
                     class="wego-card-calm border-dashed border-primary/30 px-6 py-10 text-center"
@@ -224,105 +287,78 @@ function statusIconTileClass(status) {
                     >
                         <Car class="h-7 w-7" :stroke-width="2" />
                     </div>
-                    <h2 class="wego-title mt-4">Nenhuma solicitação por enquanto</h2>
-                    <p class="wego-support mx-auto mt-1.5">
-                        Quando você solicitar ou receber um pedido de carona compatível, ele
-                        aparecerá aqui.
-                    </p>
+                    <h2 class="wego-title mt-4">Nenhuma solicitação</h2>
                 </div>
 
                 <article
                     v-for="req in rideRequests"
                     :key="req.id"
-                    class="wego-card-calm wego-interactive-lift min-w-0 p-4 sm:p-5"
+                    class="wego-card-calm wego-interactive-lift min-w-0 space-y-3.5 p-4 sm:p-5"
                 >
-                    <div class="flex items-start gap-3.5">
-                        <!-- Large 48x48 status icon tile -->
-                        <div
-                            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border shadow-sm"
-                            :class="statusIconTileClass(req.status)"
-                            aria-hidden="true"
-                        >
-                            <CheckCircle2
-                                v-if="req.status === 'accepted'"
-                                class="h-6 w-6"
-                                :stroke-width="2"
-                            />
-                            <Clock
-                                v-else-if="req.status === 'pending'"
-                                class="h-6 w-6"
-                                :stroke-width="2"
-                            />
-                            <XCircle v-else class="h-6 w-6" :stroke-width="2" />
-                        </div>
-
-                        <div class="min-w-0 flex-1">
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                <WeGoBadgeStatus
-                                    size="sm"
-                                    :tone="statusBadgeTone(req.status)"
-                                    :label="req.status_label"
-                                />
-
-                                <span
-                                    class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-pastel-lavender px-3 py-1 text-xs font-bold text-primary-deep"
-                                >
-                                    <Clock
-                                        class="h-3.5 w-3.5 text-primary"
-                                        :stroke-width="2"
-                                        aria-hidden="true"
-                                    />
-                                    {{ req.driver_routine.departure_time }}
-                                </span>
-                            </div>
-
-                            <h2 class="mt-2 truncate font-display text-base font-extrabold text-ink">
-                                {{
-                                    req.is_driver
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="flex min-w-0 items-center gap-3">
+                            <WeGoAvatar
+                                :name="
+                                    (req.is_driver
                                         ? req.passenger_routine.user?.name
-                                        : req.driver_routine.user?.name
-                                }}
-                            </h2>
-                            <p class="mt-0.5 font-body text-xs text-ink-soft">
-                                {{ req.is_driver ? 'Passageiro(a)' : 'Motorista' }} ·
-                                <strong class="font-bold text-ink">
-                                    {{ formatBrl(req.estimated_cost_split) }}
-                                </strong>
-                                /viagem
-                            </p>
+                                        : req.driver_routine.user?.name) || 'WeGo'
+                                "
+                                size="md"
+                                :tone="req.is_driver ? 'sky' : 'primary'"
+                            />
+                            <div class="min-w-0">
+                                <h2 class="truncate font-display text-base font-extrabold text-ink">
+                                    {{
+                                        req.is_driver
+                                            ? req.passenger_routine.user?.name
+                                            : req.driver_routine.user?.name
+                                    }}
+                                </h2>
+                                <p class="text-xs text-ink-soft">
+                                    {{ req.driver_routine.departure_time }} ·
+                                    <strong class="font-bold text-ink">
+                                        {{ formatBrl(req.estimated_cost_split) }}
+                                    </strong>
+                                </p>
+                            </div>
                         </div>
+
+                        <WeGoBadgeStatus
+                            size="sm"
+                            :tone="statusBadgeTone(req.status)"
+                            :label="req.status_label"
+                        />
                     </div>
 
-                    <div
-                        class="mt-4 space-y-2 rounded-wego-input border border-line/90 bg-surface p-3.5 text-xs"
-                    >
-                        <div class="flex min-w-0 items-start gap-2 font-semibold text-ink">
-                            <MapPin
-                                class="mt-0.5 h-4 w-4 shrink-0 text-primary"
-                                :stroke-width="2"
-                                aria-hidden="true"
-                            />
-                            <span class="break-words">{{ req.meeting_point_label }}</span>
-                        </div>
-                        <div class="pl-6 text-xs text-ink-soft">
-                            Destino:
-                            <span class="font-semibold text-ink">
-                                {{ req.driver_routine.destination_label }}
-                            </span>
+                    <!-- Vertical Route Connector -->
+                    <div class="space-y-2.5 rounded-wego-input border border-line/80 bg-surface p-3.5">
+                        <div class="flex gap-3">
+                            <div class="flex flex-col items-center py-1" aria-hidden="true">
+                                <span class="h-2.5 w-2.5 rounded-full bg-primary" />
+                                <span class="my-1 w-0.5 flex-1 rounded-full bg-line" />
+                                <span class="h-2.5 w-2.5 rounded-[2px] bg-sky-ink" />
+                            </div>
+                            <div class="min-w-0 flex-1 space-y-2 text-sm">
+                                <p class="truncate font-semibold text-ink">
+                                    {{ req.meeting_point_label }}
+                                </p>
+                                <p class="truncate font-semibold text-ink">
+                                    {{ req.driver_routine.destination_label }}
+                                </p>
+                            </div>
                         </div>
 
-                        <!-- Contact & Vehicle Plate revealed ONLY after server confirms ACCEPTED -->
+                        <!-- Contact & Plate revealed ONLY after ACCEPTED -->
                         <div
                             v-if="req.status === 'accepted'"
-                            class="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-2.5 text-xs font-bold text-primary-deep"
+                            class="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line pt-2.5 text-xs font-bold text-primary-deep"
                         >
                             <span
                                 v-if="req.driver_routine.vehicle?.plate"
                                 class="inline-flex items-center gap-1.5"
                             >
                                 <Car class="h-4 w-4 text-primary" :stroke-width="2" aria-hidden="true" />
-                                {{ req.driver_routine.vehicle.model }}
-                                ({{ req.driver_routine.vehicle.plate }})
+                                {{ req.driver_routine.vehicle.model }} ({{ req.driver_routine.vehicle.plate }})
                             </span>
                             <span class="inline-flex items-center gap-1.5 text-accent-deep">
                                 <Phone class="h-4 w-4" :stroke-width="2" aria-hidden="true" />
@@ -335,14 +371,12 @@ function statusIconTileClass(status) {
                         </div>
                     </div>
 
-                    <div class="mt-3.5">
-                        <DayChips :days="req.selected_days" :options="dayOptions" compact />
-                    </div>
+                    <DayChips :days="req.selected_days" :options="dayOptions" compact />
 
-                    <!-- Tactile Actions (>= 44px-48px touch targets) -->
+                    <!-- Actions -->
                     <div
                         v-if="req.can_respond || req.can_cancel"
-                        class="mt-4 flex flex-col gap-2.5 border-t border-line pt-4 sm:flex-row"
+                        class="flex flex-col gap-2 border-t border-line pt-3.5 sm:flex-row"
                     >
                         <WeGoButton
                             v-if="req.can_respond"
@@ -352,7 +386,7 @@ function statusIconTileClass(status) {
                             @click="respondRequest(req.id, 'accept')"
                         >
                             <Check class="h-4 w-4" :stroke-width="2.2" aria-hidden="true" />
-                            Aceitar solicitação
+                            Aceitar
                         </WeGoButton>
 
                         <WeGoButton
@@ -360,7 +394,7 @@ function statusIconTileClass(status) {
                             variant="danger"
                             size="md"
                             class="flex-1"
-                            @click="respondRequest(req.id, 'reject')"
+                            @click="openRequestConfirmModal(req, 'reject')"
                         >
                             <X class="h-4 w-4" :stroke-width="2.2" aria-hidden="true" />
                             Recusar
@@ -371,7 +405,7 @@ function statusIconTileClass(status) {
                             variant="danger"
                             size="md"
                             block
-                            @click="respondRequest(req.id, 'cancel')"
+                            @click="openRequestConfirmModal(req, 'cancel')"
                         >
                             Cancelar combinação
                         </WeGoButton>
@@ -380,7 +414,7 @@ function statusIconTileClass(status) {
             </div>
 
             <!-- Trips Tab -->
-            <div v-else role="tabpanel" class="space-y-4">
+            <div v-else role="tabpanel" class="space-y-3.5">
                 <div
                     v-if="trips.length === 0"
                     class="wego-card-calm border-dashed border-primary/30 px-6 py-10 text-center"
@@ -392,88 +426,58 @@ function statusIconTileClass(status) {
                         <Calendar class="h-7 w-7" :stroke-width="2" />
                     </div>
                     <h2 class="wego-title mt-4">Nenhuma viagem agendada</h2>
-                    <p class="wego-support mx-auto mt-1.5">
-                        Assim que uma solicitação for aceita, as viagens dos próximos 14 dias serão
-                        geradas automaticamente aqui.
-                    </p>
                 </div>
 
                 <article
                     v-for="trip in trips"
                     :key="trip.id"
-                    class="wego-card-calm wego-interactive-lift min-w-0 p-4 sm:p-5"
+                    class="wego-card-calm wego-interactive-lift min-w-0 space-y-3.5 p-4 sm:p-5"
                 >
-                    <div class="flex items-start gap-3.5">
-                        <!-- Large 48x48 status icon tile -->
-                        <div
-                            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border shadow-sm"
-                            :class="statusIconTileClass(trip.status)"
-                            aria-hidden="true"
-                        >
-                            <CheckCircle2
-                                v-if="trip.status === 'confirmed' || trip.status === 'completed'"
-                                class="h-6 w-6"
-                                :stroke-width="2"
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="flex min-w-0 items-center gap-3">
+                            <WeGoAvatar
+                                :name="trip.counterpart?.name || 'WeGo'"
+                                size="md"
+                                tone="primary"
                             />
-                            <Calendar
-                                v-else-if="trip.status === 'scheduled'"
-                                class="h-6 w-6"
-                                :stroke-width="2"
-                            />
-                            <XCircle v-else class="h-6 w-6" :stroke-width="2" />
+                            <div class="min-w-0">
+                                <h2 class="truncate font-display text-base font-extrabold text-ink">
+                                    {{ trip.counterpart?.name }}
+                                </h2>
+                                <p class="text-xs font-semibold text-ink-soft">
+                                    {{ trip.scheduled_date }} · {{ trip.departure_time }}
+                                </p>
+                            </div>
                         </div>
 
-                        <div class="min-w-0 flex-1">
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <span class="inline-flex items-center gap-1.5 text-xs font-bold text-ink">
-                                        <Calendar
-                                            class="h-3.5 w-3.5 text-primary"
-                                            :stroke-width="2"
-                                            aria-hidden="true"
-                                        />
-                                        {{ trip.scheduled_date }}
-                                    </span>
-                                    <span
-                                        class="rounded-full bg-pastel-lavender px-2.5 py-0.5 text-xs font-bold text-primary-deep"
-                                    >
-                                        {{ trip.departure_time }}
-                                    </span>
-                                </div>
+                        <WeGoBadgeStatus
+                            size="sm"
+                            :tone="statusBadgeTone(trip.status)"
+                            :label="trip.status_label"
+                        />
+                    </div>
 
-                                <WeGoBadgeStatus
-                                    size="sm"
-                                    :tone="statusBadgeTone(trip.status)"
-                                    :label="trip.status_label"
-                                />
-                            </div>
-
-                            <p class="mt-1.5 text-sm text-ink-soft">
-                                Com
-                                <strong class="font-bold text-ink">
-                                    {{ trip.counterpart?.name }}
-                                </strong>
+                    <!-- Vertical Route Connector -->
+                    <div class="flex gap-3 rounded-wego-input border border-line/80 bg-surface p-3.5">
+                        <div class="flex flex-col items-center py-1" aria-hidden="true">
+                            <span class="h-2.5 w-2.5 rounded-full bg-primary" />
+                            <span class="my-1 w-0.5 flex-1 rounded-full bg-line" />
+                            <span class="h-2.5 w-2.5 rounded-[2px] bg-sky-ink" />
+                        </div>
+                        <div class="min-w-0 flex-1 space-y-2 text-sm">
+                            <p class="truncate font-semibold text-ink">
+                                {{ trip.meeting_point_label }}
+                            </p>
+                            <p class="truncate font-semibold text-ink">
+                                {{ trip.destination_label }}
                             </p>
                         </div>
                     </div>
 
-                    <div
-                        class="mt-3.5 flex min-w-0 items-start gap-2 rounded-wego-input border border-line/80 bg-surface px-3.5 py-2.5 text-xs font-medium text-ink"
-                    >
-                        <MapPin
-                            class="mt-0.5 h-4 w-4 shrink-0 text-primary"
-                            :stroke-width="2"
-                            aria-hidden="true"
-                        />
-                        <span class="break-words">
-                            {{ trip.meeting_point_label }} → {{ trip.destination_label }}
-                        </span>
-                    </div>
-
-                    <!-- Dual Confirmation Status -->
-                    <div class="mt-3.5 flex flex-wrap items-center gap-2 text-xs font-semibold">
+                    <!-- Compact Confirmation Chips -->
+                    <div class="flex flex-wrap items-center gap-2 text-xs font-semibold">
                         <span
-                            class="inline-flex min-h-[28px] items-center gap-1.5 rounded-full border px-3 py-1"
+                            class="inline-flex min-h-[26px] items-center gap-1 rounded-full border px-2.5 py-0.5"
                             :class="
                                 trip.driver_confirmed
                                     ? 'border-accent-deep/25 bg-pastel-sage text-accent-deep'
@@ -481,10 +485,10 @@ function statusIconTileClass(status) {
                             "
                         >
                             <Check class="h-3.5 w-3.5" :stroke-width="2.2" aria-hidden="true" />
-                            Motorista {{ trip.driver_confirmed ? 'confirmou' : 'pendente' }}
+                            Motorista
                         </span>
                         <span
-                            class="inline-flex min-h-[28px] items-center gap-1.5 rounded-full border px-3 py-1"
+                            class="inline-flex min-h-[26px] items-center gap-1 rounded-full border px-2.5 py-0.5"
                             :class="
                                 trip.passenger_confirmed
                                     ? 'border-accent-deep/25 bg-pastel-sage text-accent-deep'
@@ -492,31 +496,31 @@ function statusIconTileClass(status) {
                             "
                         >
                             <Check class="h-3.5 w-3.5" :stroke-width="2.2" aria-hidden="true" />
-                            Passageiro {{ trip.passenger_confirmed ? 'confirmou' : 'pendente' }}
+                            Passageiro
                         </span>
                     </div>
 
-                    <!-- Trip Actions (>= 44px-48px tactile controls) -->
-                    <div class="mt-4 flex flex-wrap items-center gap-2.5 border-t border-line pt-4">
+                    <!-- Actions -->
+                    <div class="flex flex-wrap items-center gap-2 border-t border-line pt-3.5">
                         <WeGoButton
                             v-if="trip.can_confirm && !trip.my_confirmed"
                             variant="primary"
                             size="sm"
-                            class="min-w-[160px] flex-1"
+                            class="min-w-[140px] flex-1"
                             @click="tripAction(trip.id, 'confirm')"
                         >
                             <CheckCheck class="h-4 w-4" :stroke-width="2.2" aria-hidden="true" />
-                            Confirmar presença
+                            Confirmar
                         </WeGoButton>
 
                         <WeGoButton
                             v-if="trip.can_complete"
                             variant="accent"
                             size="sm"
-                            class="min-w-[150px] flex-1"
+                            class="min-w-[130px] flex-1"
                             @click="tripAction(trip.id, 'complete')"
                         >
-                            Concluir viagem
+                            Concluir
                         </WeGoButton>
 
                         <button
@@ -526,14 +530,14 @@ function statusIconTileClass(status) {
                             class="inline-flex min-h-[44px] touch-manipulation items-center justify-center gap-1.5 rounded-wego-btn border border-warn/30 bg-pastel-butter px-4 py-2 text-xs font-bold text-amber-900 shadow-wego-card transition hover:border-warn/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-warn/50 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas active:scale-[0.985]"
                         >
                             <Star class="h-4 w-4 fill-wego-star text-wego-star" aria-hidden="true" />
-                            Avaliar viagem
+                            Avaliar
                         </button>
 
                         <WeGoButton
                             v-if="trip.can_cancel"
                             variant="secondary"
                             size="sm"
-                            @click="tripAction(trip.id, 'cancel')"
+                            @click="openTripCancelModal(trip)"
                         >
                             Cancelar
                         </WeGoButton>
@@ -542,8 +546,8 @@ function statusIconTileClass(status) {
                             type="button"
                             @click="openReportModal(trip)"
                             class="inline-flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center rounded-wego-btn border border-line bg-white text-ink-soft transition hover:border-danger/40 hover:bg-pastel-rose hover:text-danger focus:outline-none focus-visible:ring-2 focus-visible:ring-danger/50 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
-                            title="Relatar ocorrência de segurança"
-                            aria-label="Relatar ocorrência de segurança"
+                            title="Relatar ocorrência"
+                            aria-label="Relatar ocorrência"
                         >
                             <AlertTriangle class="h-5 w-5" :stroke-width="2" aria-hidden="true" />
                         </button>
@@ -552,22 +556,18 @@ function statusIconTileClass(status) {
             </div>
         </section>
 
-        <!-- Review Modal (Mobile Bottom Sheet -> Centered Liquid Glass Dialog via Modal.vue) -->
+        <!-- Review Modal (Modal.vue) -->
         <Modal
             :show="Boolean(reviewingTrip)"
             max-width="md"
             :title="
                 reviewingTrip
-                    ? `Avaliar viagem com ${reviewingTrip.counterpart?.name}`
+                    ? `Avaliar ${reviewingTrip.counterpart?.name}`
                     : 'Avaliar viagem'
             "
             @close="closeReviewModal"
         >
-            <form v-if="reviewingTrip" @submit.prevent="submitReview" class="space-y-5 p-5 sm:p-6">
-                <p class="wego-support">
-                    Sua avaliação fortalece a confiança e o cuidado mútuo na comunidade WeGo.
-                </p>
-
+            <form v-if="reviewingTrip" @submit.prevent="submitReview" class="space-y-4 p-5 sm:p-6">
                 <div
                     class="flex justify-center gap-2 py-1"
                     role="radiogroup"
@@ -578,7 +578,7 @@ function statusIconTileClass(status) {
                         :key="n"
                         type="button"
                         @click="reviewForm.rating = n"
-                        :aria-label="`Avaliar com ${n} ${n === 1 ? 'estrela' : 'estrelas'}`"
+                        :aria-label="`${n} ${n === 1 ? 'estrela' : 'estrelas'}`"
                         :aria-pressed="reviewForm.rating === n"
                         class="inline-flex h-12 w-12 touch-manipulation items-center justify-center rounded-2xl border transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                         :class="
@@ -609,7 +609,7 @@ function statusIconTileClass(status) {
                         id="review-comment"
                         v-model="reviewForm.comment"
                         rows="3"
-                        placeholder="Conte como foi a pontualidade, comunicação e trajeto..."
+                        placeholder="Como foi a viagem?"
                         class="mt-1.5 w-full rounded-wego-input border border-line bg-surface px-4 py-3 text-base text-ink placeholder:text-ink-soft/75 transition focus:border-primary focus:bg-wego-bg focus:outline-none focus:ring-2 focus:ring-primary/20"
                     />
                     <p v-if="reviewForm.errors.comment" role="alert" class="mt-1.5 text-xs font-semibold text-danger">
@@ -617,22 +617,22 @@ function statusIconTileClass(status) {
                     </p>
                 </div>
 
-                <div class="flex flex-col-reverse gap-2.5 pt-1 sm:flex-row">
+                <div class="flex flex-col-reverse gap-2.5 sm:flex-row">
                     <WeGoButton variant="secondary" block @click="closeReviewModal">
                         Fechar
                     </WeGoButton>
                     <WeGoButton type="submit" block :loading="reviewForm.processing">
-                        Enviar avaliação
+                        Enviar
                     </WeGoButton>
                 </div>
             </form>
         </Modal>
 
-        <!-- Incident Report Modal (Mobile Bottom Sheet -> Centered Liquid Glass Dialog via Modal.vue) -->
+        <!-- Incident Report Modal (Modal.vue) -->
         <Modal
             :show="Boolean(reportingTrip)"
             max-width="md"
-            title="Relatar ocorrência de segurança"
+            title="Relatar ocorrência"
             @close="closeReportModal"
         >
             <form
@@ -640,10 +640,6 @@ function statusIconTileClass(status) {
                 @submit.prevent="submitIncident"
                 class="space-y-4 p-5 sm:p-6"
             >
-                <p class="wego-support">
-                    O relato é confidencial e analisado pela equipe de moderação do WeGo.
-                </p>
-
                 <WeGoInfoBanner
                     v-if="incidentForm.errors.reported_user_id"
                     tone="danger"
@@ -651,17 +647,15 @@ function statusIconTileClass(status) {
                 />
 
                 <div>
-                    <label for="incident-category" class="wego-label block">
-                        Categoria da ocorrência
-                    </label>
+                    <label for="incident-category" class="wego-label block">Categoria</label>
                     <select
                         id="incident-category"
                         v-model="incidentForm.category"
                         class="mt-1.5 min-h-[48px] w-full rounded-wego-input border border-line bg-surface px-4 text-base text-ink transition focus:border-primary focus:bg-wego-bg focus:outline-none focus:ring-2 focus:ring-primary/20"
                     >
-                        <option value="no_show">Não comparecimento (No-show)</option>
-                        <option value="safety">Segurança no trajeto</option>
-                        <option value="conduct">Conduta inadequada</option>
+                        <option value="no_show">Não comparecimento</option>
+                        <option value="safety">Segurança</option>
+                        <option value="conduct">Conduta</option>
                         <option value="route_deviation">Desvio de rota</option>
                         <option value="other">Outro</option>
                     </select>
@@ -675,16 +669,14 @@ function statusIconTileClass(status) {
                 </div>
 
                 <div>
-                    <label for="incident-description" class="wego-label block">
-                        Descrição do ocorrido
-                    </label>
+                    <label for="incident-description" class="wego-label block">Descrição</label>
                     <textarea
                         id="incident-description"
                         v-model="incidentForm.description"
                         rows="3"
                         required
                         minlength="10"
-                        placeholder="Descreva o ocorrido com detalhes (mínimo de 10 caracteres)..."
+                        placeholder="Descreva o ocorrido (mín. 10 caracteres)"
                         class="mt-1.5 w-full rounded-wego-input border border-line bg-surface px-4 py-3 text-base text-ink placeholder:text-ink-soft/75 transition focus:border-primary focus:bg-wego-bg focus:outline-none focus:ring-2 focus:ring-primary/20"
                     />
                     <p
@@ -696,7 +688,7 @@ function statusIconTileClass(status) {
                     </p>
                 </div>
 
-                <div class="flex flex-col-reverse gap-2.5 pt-1 sm:flex-row">
+                <div class="flex flex-col-reverse gap-2.5 sm:flex-row">
                     <WeGoButton variant="secondary" block @click="closeReportModal">
                         Cancelar
                     </WeGoButton>
@@ -706,10 +698,23 @@ function statusIconTileClass(status) {
                         block
                         :loading="incidentForm.processing"
                     >
-                        Registrar relato
+                        Enviar relato
                     </WeGoButton>
                 </div>
             </form>
         </Modal>
+
+        <!-- Centered Confirmation Popup -->
+        <WeGoConfirmModal
+            :show="Boolean(pendingConfirm)"
+            :tone="pendingConfirm?.tone || 'danger'"
+            :title="pendingConfirm?.title || 'Confirmar ação?'"
+            :description="pendingConfirm?.description || ''"
+            :confirm-label="pendingConfirm?.confirmLabel || 'Confirmar'"
+            :cancel-label="pendingConfirm?.cancelLabel || 'Cancelar'"
+            :processing="confirmingAction"
+            @confirm="executePendingConfirm"
+            @close="closeConfirmModal"
+        />
     </AuthenticatedLayout>
 </template>
