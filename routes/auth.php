@@ -8,52 +8,59 @@ use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisteredUserController;
+use App\Http\Controllers\Auth\VerifyEmailCodeController;
 use App\Http\Controllers\Auth\VerifyEmailController;
+use App\Support\AppRoutes;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
-    Route::get('register', [RegisteredUserController::class, 'create'])
-        ->name('register');
+    Route::get(AppRoutes::REGISTER, [RegisteredUserController::class, 'create'])
+        ->name(AppRoutes::NAME_REGISTER);
 
-    Route::post('register', [RegisteredUserController::class, 'store']);
+    Route::post(AppRoutes::REGISTER, [RegisteredUserController::class, 'store']);
 
-    Route::get('login', [AuthenticatedSessionController::class, 'create'])
-        ->name('login');
+    Route::get(AppRoutes::LOGIN, [AuthenticatedSessionController::class, 'create'])
+        ->name(AppRoutes::NAME_LOGIN);
 
-    Route::post('login', [AuthenticatedSessionController::class, 'store']);
+    Route::post(AppRoutes::LOGIN, [AuthenticatedSessionController::class, 'store']);
 
-    Route::get('forgot-password', [PasswordResetLinkController::class, 'create'])
-        ->name('password.request');
+    Route::get(AppRoutes::PASSWORD_REQUEST, [PasswordResetLinkController::class, 'create'])
+        ->name(AppRoutes::NAME_PASSWORD_REQUEST);
 
-    Route::post('forgot-password', [PasswordResetLinkController::class, 'store'])
-        ->name('password.email');
+    Route::post(AppRoutes::PASSWORD_EMAIL, [PasswordResetLinkController::class, 'store'])
+        ->name(AppRoutes::NAME_PASSWORD_EMAIL);
 
-    Route::get('reset-password/{token}', [NewPasswordController::class, 'create'])
-        ->name('password.reset');
+    Route::get(AppRoutes::PASSWORD_RESET, [NewPasswordController::class, 'create'])
+        ->name(AppRoutes::NAME_PASSWORD_RESET);
 
-    Route::post('reset-password', [NewPasswordController::class, 'store'])
-        ->name('password.store');
+    Route::post(AppRoutes::PASSWORD_STORE, [NewPasswordController::class, 'store'])
+        ->name(AppRoutes::NAME_PASSWORD_STORE);
 });
 
 Route::middleware('auth')->group(function () {
-    Route::get('verify-email', EmailVerificationPromptController::class)
-        ->name('verification.notice');
+    Route::get(AppRoutes::VERIFICATION_NOTICE, EmailVerificationPromptController::class)
+        ->name(AppRoutes::NAME_VERIFICATION_NOTICE);
 
-    Route::get('verify-email/{id}/{hash}', VerifyEmailController::class)
+    Route::post(AppRoutes::VERIFICATION_CODE_VERIFY, VerifyEmailCodeController::class)
+        ->middleware('throttle:10,1')
+        ->name(AppRoutes::NAME_VERIFICATION_CODE_VERIFY);
+
+    Route::get(AppRoutes::VERIFICATION_VERIFY, VerifyEmailController::class)
         ->middleware(['signed', 'throttle:6,1'])
-        ->name('verification.verify');
+        ->name(AppRoutes::NAME_VERIFICATION_VERIFY);
 
-    Route::post('email/verification-notification', [EmailVerificationNotificationController::class, 'store'])
+    Route::post(AppRoutes::VERIFICATION_SEND, [EmailVerificationNotificationController::class, 'store'])
         ->middleware('throttle:6,1')
-        ->name('verification.send');
+        ->name(AppRoutes::NAME_VERIFICATION_SEND);
 
-    Route::get('confirm-password', [ConfirmablePasswordController::class, 'show'])
-        ->name('password.confirm');
+    Route::get(AppRoutes::PASSWORD_CONFIRM, [ConfirmablePasswordController::class, 'show'])
+        ->name(AppRoutes::NAME_PASSWORD_CONFIRM);
 
-    Route::post('confirm-password', [ConfirmablePasswordController::class, 'store']);
+    Route::post(AppRoutes::PASSWORD_CONFIRM, [ConfirmablePasswordController::class, 'store']);
 
-    Route::put('password', [PasswordController::class, 'update'])->name('password.update');
+    Route::put(AppRoutes::PASSWORD_UPDATE, [PasswordController::class, 'update'])
+        ->name(AppRoutes::NAME_PASSWORD_UPDATE);
 
-    Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])
-        ->name('logout');
+    Route::post(AppRoutes::LOGOUT, [AuthenticatedSessionController::class, 'destroy'])
+        ->name(AppRoutes::NAME_LOGOUT);
 });

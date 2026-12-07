@@ -24,15 +24,24 @@ class UserFactory extends Factory
             'name' => fake()->name(),
             'email' => fake()->unique()->safeEmail(),
             'email_verified_at' => now(),
-            'password' => static::$password ??= Hash::make('password'),
+            'password' => static::$password ??= Hash::make('WeGo@2026!'),
             'phone' => '(27) 9'.fake()->numerify('####-####'),
-            'role' => UserRole::BOTH,
+            'role' => UserRole::USER,
             'organization_name' => fake()->randomElement(['UFES', 'IFES Vitória', 'Findes', 'ArcelorMittal Tubarão', 'Hospital Meridional']),
             'is_verified' => true,
             'rating_avg' => 4.9,
             'trips_count' => fake()->numberBetween(0, 25),
             'remember_token' => Str::random(10),
         ];
+    }
+
+    public function admin(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'role' => UserRole::ADMIN,
+            'email_verified_at' => now(),
+            'is_verified' => true,
+        ]);
     }
 
     public function unverified(): static

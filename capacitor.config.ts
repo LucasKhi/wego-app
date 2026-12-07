@@ -14,12 +14,12 @@ const config: CapacitorConfig = {
     plugins: {
         SplashScreen: {
             launchShowDuration: 1500,
-            backgroundColor: '#0F766E',
+            backgroundColor: '#5B2D8E',
             showSpinner: false,
         },
         StatusBar: {
             style: 'LIGHT',
-            backgroundColor: '#0F766E',
+            backgroundColor: '#5B2D8E',
         },
     },
 };

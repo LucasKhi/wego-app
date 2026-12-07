@@ -4,11 +4,13 @@ namespace Tests\Feature;
 
 use App\Enums\MatchRequestStatus;
 use App\Enums\TripStatus;
+use App\Enums\UserRole;
 use App\Models\RideRequest;
 use App\Models\RideTrip;
 use App\Models\Routine;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Support\AppRoutes;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -18,7 +20,7 @@ class RideRequestAndTripLifecycleTest extends TestCase
 
     public function test_ride_request_creation_is_idempotent_and_ignores_client_cost_or_status_tampering(): void
     {
-        $driver = User::factory()->create();
+        $driver = User::factory()->create(['role' => UserRole::USER]);
         $vehicle = Vehicle::factory()->for($driver)->create(['plate' => 'PPX-8B90']);
         $driverRoutine = Routine::factory()->driver(2)->for($driver)->create([
             'vehicle_id' => $vehicle->id,
@@ -29,9 +31,10 @@ class RideRequestAndTripLifecycleTest extends TestCase
             'days_of_week' => ['mon', 'tue', 'wed', 'thu', 'fri'],
             'departure_time' => '07:35:00',
             'time_tolerance_minutes' => 20,
+            'detour_radius_km' => 4.0,
         ]);
 
-        $passenger = User::factory()->create();
+        $passenger = User::factory()->create(['role' => UserRole::USER]);
         $passengerRoutine = Routine::factory()->passenger()->for($passenger)->create([
             'origin_lat' => -20.3474,
             'origin_lng' => -40.2892,
@@ -40,6 +43,7 @@ class RideRequestAndTripLifecycleTest extends TestCase
             'days_of_week' => ['mon', 'tue', 'wed'],
             'departure_time' => '07:40:00',
             'time_tolerance_minutes' => 15,
+            'detour_radius_km' => 0.0,
         ]);
 
         $payload = [
@@ -58,16 +62,16 @@ class RideRequestAndTripLifecycleTest extends TestCase
 
         $first = $this->actingAs($passenger)
             ->withHeader('Idempotency-Key', $idempotencyKey)
-            ->post(route('ride-requests.store'), $payload);
+            ->post(AppRoutes::RIDE_REQUESTS_STORE, $payload);
 
-        $first->assertRedirect(route('rides.index'));
+        $first->assertRedirect(route(AppRoutes::NAME_RIDES_INDEX));
 
         // Replaying with the exact same Idempotency-Key must NOT duplicate records
         $replay = $this->actingAs($passenger)
             ->withHeader('Idempotency-Key', $idempotencyKey)
-            ->post(route('ride-requests.store'), $payload);
+            ->post(AppRoutes::RIDE_REQUESTS_STORE, $payload);
 
-        $replay->assertRedirect(route('rides.index'));
+        $replay->assertRedirect(route(AppRoutes::NAME_RIDES_INDEX));
 
         $this->assertDatabaseCount('ride_requests', 1);
 
@@ -79,7 +83,7 @@ class RideRequestAndTripLifecycleTest extends TestCase
         // Reusing the same Idempotency-Key with a DIFFERENT payload must fail validation
         $conflict = $this->actingAs($passenger)
             ->withHeader('Idempotency-Key', $idempotencyKey)
-            ->post(route('ride-requests.store'), [
+            ->post(AppRoutes::RIDE_REQUESTS_STORE, [
                 ...$payload,
                 'selected_days' => ['mon', 'tue', 'wed'],
             ]);
@@ -89,21 +93,22 @@ class RideRequestAndTripLifecycleTest extends TestCase
 
     public function test_driver_acceptance_generates_trips_and_prevents_seat_overbooking(): void
     {
-        $driver = User::factory()->create(['trips_count' => 0]);
+        $driver = User::factory()->create(['role' => UserRole::USER, 'trips_count' => 0]);
         $driverRoutine = Routine::factory()->driver(seats: 1)->for($driver)->create([
             'days_of_week' => ['mon', 'wed', 'fri'],
             'departure_time' => '07:15:00',
             'time_tolerance_minutes' => 15,
+            'detour_radius_km' => 3.0,
         ]);
 
-        $passengerA = User::factory()->create(['trips_count' => 0]);
+        $passengerA = User::factory()->create(['role' => UserRole::USER, 'trips_count' => 0]);
         $routineA = Routine::factory()->passenger()->for($passengerA)->create([
             'days_of_week' => ['mon', 'wed'],
             'departure_time' => '07:20:00',
             'time_tolerance_minutes' => 15,
         ]);
 
-        $passengerB = User::factory()->create();
+        $passengerB = User::factory()->create(['role' => UserRole::USER]);
         $routineB = Routine::factory()->passenger()->for($passengerB)->create([
             'days_of_week' => ['mon', 'fri'],
             'departure_time' => '07:20:00',
@@ -113,7 +118,7 @@ class RideRequestAndTripLifecycleTest extends TestCase
         // Both passengers submit requests while the single seat is still available
         $this->actingAs($passengerA)
             ->withHeader('Idempotency-Key', 'req_a')
-            ->post(route('ride-requests.store'), [
+            ->post(route(AppRoutes::NAME_RIDE_REQUESTS_STORE), [
                 'driver_routine_id' => $driverRoutine->id,
                 'passenger_routine_id' => $routineA->id,
                 'selected_days' => ['mon', 'wed'],
@@ -121,11 +126,11 @@ class RideRequestAndTripLifecycleTest extends TestCase
                 'meeting_lat' => -20.2580,
                 'meeting_lng' => -40.2670,
             ])
-            ->assertRedirect(route('rides.index'));
+            ->assertRedirect(route(AppRoutes::NAME_RIDES_INDEX));
 
         $this->actingAs($passengerB)
             ->withHeader('Idempotency-Key', 'req_b')
-            ->post(route('ride-requests.store'), [
+            ->post(route(AppRoutes::NAME_RIDE_REQUESTS_STORE), [
                 'driver_routine_id' => $driverRoutine->id,
                 'passenger_routine_id' => $routineB->id,
                 'selected_days' => ['mon', 'fri'],
@@ -133,20 +138,20 @@ class RideRequestAndTripLifecycleTest extends TestCase
                 'meeting_lat' => -20.2590,
                 'meeting_lng' => -40.2650,
             ])
-            ->assertRedirect(route('rides.index'));
+            ->assertRedirect(route(AppRoutes::NAME_RIDES_INDEX));
 
         $requestA = RideRequest::query()->where('passenger_routine_id', $routineA->id)->firstOrFail();
         $requestB = RideRequest::query()->where('passenger_routine_id', $routineB->id)->firstOrFail();
 
         // Requester cannot self-accept (Policy protection)
         $this->actingAs($passengerA)
-            ->post(route('ride-requests.respond', $requestA), ['decision' => 'accept'])
+            ->post(route(AppRoutes::NAME_RIDE_REQUESTS_RESPOND, $requestA), ['decision' => 'accept'])
             ->assertForbidden();
 
         // Driver accepts passenger A (idempotent)
         $this->actingAs($driver)
             ->withHeader('Idempotency-Key', 'accept_a')
-            ->post(route('ride-requests.respond', $requestA), ['decision' => 'accept'])
+            ->post(route(AppRoutes::NAME_RIDE_REQUESTS_RESPOND, $requestA), ['decision' => 'accept'])
             ->assertRedirect();
 
         $this->assertSame(MatchRequestStatus::ACCEPTED, $requestA->fresh()->status);
@@ -155,7 +160,7 @@ class RideRequestAndTripLifecycleTest extends TestCase
         // Driver tries to also accept passenger B overlapping Monday when seats = 1 -> blocked!
         $this->actingAs($driver)
             ->withHeader('Idempotency-Key', 'accept_b')
-            ->post(route('ride-requests.respond', $requestB), ['decision' => 'accept'])
+            ->post(route(AppRoutes::NAME_RIDE_REQUESTS_RESPOND, $requestB), ['decision' => 'accept'])
             ->assertSessionHasErrors('seats');
 
         $this->assertSame(MatchRequestStatus::PENDING, $requestB->fresh()->status);
@@ -166,7 +171,7 @@ class RideRequestAndTripLifecycleTest extends TestCase
 
         $this->actingAs($driver)
             ->withHeader('Idempotency-Key', 'confirm_d_1')
-            ->post(route('ride-trips.confirm', $trip))
+            ->post(route(AppRoutes::NAME_RIDE_TRIPS_CONFIRM, $trip))
             ->assertRedirect();
 
         $trip->refresh();
@@ -176,7 +181,7 @@ class RideRequestAndTripLifecycleTest extends TestCase
 
         $this->actingAs($passengerA)
             ->withHeader('Idempotency-Key', 'confirm_p_1')
-            ->post(route('ride-trips.confirm', $trip))
+            ->post(route(AppRoutes::NAME_RIDE_TRIPS_CONFIRM, $trip))
             ->assertRedirect();
 
         $trip->refresh();
@@ -187,7 +192,7 @@ class RideRequestAndTripLifecycleTest extends TestCase
         // Complete trip and verify atomic trips_count increment
         $this->actingAs($driver)
             ->withHeader('Idempotency-Key', 'complete_1')
-            ->post(route('ride-trips.complete', $trip))
+            ->post(route(AppRoutes::NAME_RIDE_TRIPS_COMPLETE, $trip))
             ->assertRedirect();
 
         $this->assertSame(TripStatus::COMPLETED, $trip->fresh()->status);
@@ -196,7 +201,7 @@ class RideRequestAndTripLifecycleTest extends TestCase
 
         // Passenger reviews driver -> server recalculates rating_avg
         $this->actingAs($passengerA)
-            ->post(route('reviews.store'), [
+            ->post(route(AppRoutes::NAME_REVIEWS_STORE), [
                 'ride_trip_id' => $trip->id,
                 'rating' => 5,
                 'comment' => 'Motorista super pontual!',

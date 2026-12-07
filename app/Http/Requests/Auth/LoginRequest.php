@@ -21,6 +21,18 @@ class LoginRequest extends FormRequest
     }
 
     /**
+     * Normaliza o e-mail antes da validação.
+     */
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('email')) {
+            $this->merge([
+                'email' => mb_strtolower(trim((string) $this->input('email', ''))),
+            ]);
+        }
+    }
+
+    /**
      * Get the validation rules that apply to the request.
      *
      * @return array<string, ValidationRule|array<mixed>|string>
@@ -34,7 +46,30 @@ class LoginRequest extends FormRequest
     }
 
     /**
-     * Attempt to authenticate the request's credentials.
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'email.required' => 'Informe seu endereço de e-mail.',
+            'email.email' => 'Informe um endereço de e-mail válido.',
+            'password.required' => 'Informe sua senha.',
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return [
+            'email' => 'e-mail',
+            'password' => 'senha',
+        ];
+    }
+
+    /**
+     * Tenta autenticar as credenciais informadas.
      *
      * @throws ValidationException
      */
@@ -46,7 +81,7 @@ class LoginRequest extends FormRequest
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([
-                'email' => trans('auth.failed'),
+                'email' => ['E-mail ou senha incorretos.'],
             ]);
         }
 
@@ -54,7 +89,7 @@ class LoginRequest extends FormRequest
     }
 
     /**
-     * Ensure the login request is not rate limited.
+     * Garante que a tentativa de login não excedeu o limite de requisições.
      *
      * @throws ValidationException
      */
@@ -67,17 +102,15 @@ class LoginRequest extends FormRequest
         event(new Lockout($this));
 
         $seconds = RateLimiter::availableIn($this->throttleKey());
+        $unit = $seconds === 1 ? 'segundo' : 'segundos';
 
         throw ValidationException::withMessages([
-            'email' => trans('auth.throttle', [
-                'seconds' => $seconds,
-                'minutes' => ceil($seconds / 60),
-            ]),
+            'email' => ["Muitas tentativas de login. Tente novamente em {$seconds} {$unit}."],
         ]);
     }
 
     /**
-     * Get the rate limiting throttle key for the request.
+     * Retorna a chave de controle de taxa (rate limit) para a requisição.
      */
     public function throttleKey(): string
     {

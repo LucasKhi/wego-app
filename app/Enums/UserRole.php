@@ -4,27 +4,41 @@ namespace App\Enums;
 
 enum UserRole: string
 {
-    case DRIVER = 'driver';
-    case PASSENGER = 'passenger';
-    case BOTH = 'both';
+    case ADMIN = 'ADMIN';
+    case USER = 'USER';
 
     public function label(): string
     {
         return match ($this) {
-            self::DRIVER => 'Motorista',
-            self::PASSENGER => 'Passageiro',
-            self::BOTH => 'Motorista e Passageiro',
+            self::ADMIN => 'Administrador',
+            self::USER => 'Usuário',
         };
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this === self::ADMIN;
     }
 
     public function canDrive(): bool
     {
-        return $this === self::DRIVER || $this === self::BOTH;
+        return true;
     }
 
     public function canRide(): bool
     {
-        return $this === self::PASSENGER || $this === self::BOTH;
+        return true;
+    }
+
+    public static function fromLegacy(self|string|null $value): self
+    {
+        if ($value instanceof self) {
+            return $value;
+        }
+
+        $normalized = strtoupper(trim((string) $value));
+
+        return $normalized === self::ADMIN->value ? self::ADMIN : self::USER;
     }
 
     /**

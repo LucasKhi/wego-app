@@ -33,6 +33,7 @@ class Routine extends Model
         'days_of_week',
         'departure_time',
         'time_tolerance_minutes',
+        'detour_radius_km',
         'seats',
         'is_active',
     ];
@@ -52,6 +53,7 @@ class Routine extends Model
             'destination_lng' => 'float',
             'days_of_week' => 'array',
             'time_tolerance_minutes' => 'integer',
+            'detour_radius_km' => 'float',
             'seats' => 'integer',
             'is_active' => 'boolean',
         ];

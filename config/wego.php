@@ -29,4 +29,16 @@ return [
     'idempotency' => [
         'ttl_hours' => 24,
     ],
+
+    'auth' => [
+        'verification_code_ttl_minutes' => 15,
+        'verification_code_max_attempts' => 5,
+        'verification_resend_cooldown_seconds' => 60,
+    ],
+
+    'detour' => [
+        'min_km' => 0.0,
+        'max_km' => 50.0,
+        'default_driver_km' => 3.0,
+    ],
 ];

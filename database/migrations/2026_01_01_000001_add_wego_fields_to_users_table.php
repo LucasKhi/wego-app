@@ -1,6 +1,5 @@
 <?php
 
-use App\Enums\UserRole;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -11,7 +10,7 @@ return new class extends Migration
     {
         Schema::table('users', function (Blueprint $table) {
             $table->string('phone', 20)->nullable()->after('password');
-            $table->string('role', 20)->default(UserRole::BOTH->value)->after('phone');
+            $table->string('role', 20)->default('both')->after('phone');
             $table->string('organization_name', 120)->nullable()->after('role');
             $table->boolean('is_verified')->default(false)->after('organization_name');
             $table->decimal('rating_avg', 3, 2)->default(0.00)->after('is_verified');

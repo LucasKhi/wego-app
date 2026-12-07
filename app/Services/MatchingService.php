@@ -108,6 +108,8 @@ class MatchingService
                     'common_days' => $evaluation['common_days'],
                     'origin_distance_km' => $evaluation['origin_distance_km'],
                     'destination_distance_km' => $evaluation['destination_distance_km'],
+                    'driver_detour_radius_km' => $evaluation['driver_detour_radius_km'],
+                    'within_driver_detour' => $evaluation['within_driver_detour'],
                     'time_diff_minutes' => $evaluation['time_diff_minutes'],
                     'available_seats' => $evaluation['available_seats'],
                     'compatibility_score' => $evaluation['compatibility_score'],
@@ -233,6 +235,11 @@ class MatchingService
             $effectiveDays ?: ['mon']
         );
 
+        $driverDetour = (float) ($driverRoutine->detour_radius_km ?? 0);
+        $withinDriverDetour = $driverDetour <= 0
+            ? true
+            : ($originDistanceKm <= $driverDetour && $destinationDistanceKm <= $driverDetour);
+
         return [
             'compatible' => $reasons === [],
             'reasons' => $reasons,
@@ -241,6 +248,8 @@ class MatchingService
             'common_days' => $commonDays,
             'origin_distance_km' => $originDistanceKm,
             'destination_distance_km' => $destinationDistanceKm,
+            'driver_detour_radius_km' => $driverDetour,
+            'within_driver_detour' => $withinDriverDetour,
             'time_diff_minutes' => $timeDiffMinutes,
             'combined_tolerance_minutes' => $combinedTolerance,
             'available_seats' => $availableSeats,

@@ -21,7 +21,23 @@ class DatabaseSeeder extends Seeder
         $createRequest = app(CreateRideRequestAction::class);
         $respondRequest = app(RespondRideRequestAction::class);
 
-        $password = Hash::make('password');
+        $password = Hash::make('WeGo@2026!');
+
+        // 0. Administrador da plataforma WeGo
+        User::query()->updateOrCreate(
+            ['email' => 'admin@wego.test'],
+            [
+                'name' => 'Administrador WeGo',
+                'password' => Hash::make('Admin@WeGo2026!'),
+                'email_verified_at' => now(),
+                'phone' => '(27) 99900-0001',
+                'role' => UserRole::ADMIN,
+                'organization_name' => 'WeGo Mobilidade — Administração',
+                'is_verified' => true,
+                'rating_avg' => 5.00,
+                'trips_count' => 0,
+            ]
+        );
 
         // 1. Corredor Jardim Camburi -> UFES Goiabeiras (Horário de pico 07:15)
         $lucas = User::query()->updateOrCreate(
@@ -31,7 +47,7 @@ class DatabaseSeeder extends Seeder
                 'password' => $password,
                 'email_verified_at' => now(),
                 'phone' => '(27) 99811-2201',
-                'role' => UserRole::DRIVER,
+                'role' => UserRole::USER,
                 'organization_name' => 'UFES — Engenharia de Computação',
                 'is_verified' => true,
                 'rating_avg' => 4.95,
@@ -66,6 +82,7 @@ class DatabaseSeeder extends Seeder
                 'days_of_week' => ['mon', 'tue', 'wed', 'thu', 'fri'],
                 'departure_time' => '07:15:00',
                 'time_tolerance_minutes' => 15,
+                'detour_radius_km' => 3.0,
                 'seats' => 3,
                 'is_active' => true,
             ]
@@ -78,7 +95,7 @@ class DatabaseSeeder extends Seeder
                 'password' => $password,
                 'email_verified_at' => now(),
                 'phone' => '(27) 99722-3302',
-                'role' => UserRole::PASSENGER,
+                'role' => UserRole::USER,
                 'organization_name' => 'UFES — Arquitetura e Urbanismo',
                 'is_verified' => true,
                 'rating_avg' => 4.90,
@@ -102,6 +119,7 @@ class DatabaseSeeder extends Seeder
                 'days_of_week' => ['mon', 'wed', 'fri'],
                 'departure_time' => '07:20:00',
                 'time_tolerance_minutes' => 15,
+                'detour_radius_km' => 0.0,
                 'seats' => 1,
                 'is_active' => true,
             ]
@@ -115,7 +133,7 @@ class DatabaseSeeder extends Seeder
                 'password' => $password,
                 'email_verified_at' => now(),
                 'phone' => '(27) 99633-4403',
-                'role' => UserRole::BOTH,
+                'role' => UserRole::USER,
                 'organization_name' => 'FindesLab — Enseada do Suá',
                 'is_verified' => true,
                 'rating_avg' => 4.88,
@@ -150,6 +168,7 @@ class DatabaseSeeder extends Seeder
                 'days_of_week' => ['mon', 'tue', 'wed', 'thu', 'fri'],
                 'departure_time' => '07:35:00',
                 'time_tolerance_minutes' => 20,
+                'detour_radius_km' => 4.0,
                 'seats' => 3,
                 'is_active' => true,
             ]
@@ -162,7 +181,7 @@ class DatabaseSeeder extends Seeder
                 'password' => $password,
                 'email_verified_at' => now(),
                 'phone' => '(27) 99544-5504',
-                'role' => UserRole::PASSENGER,
+                'role' => UserRole::USER,
                 'organization_name' => 'Tribunal de Contas ES',
                 'is_verified' => true,
                 'rating_avg' => 4.85,
@@ -186,6 +205,7 @@ class DatabaseSeeder extends Seeder
                 'days_of_week' => ['mon', 'tue', 'wed', 'thu'],
                 'departure_time' => '07:40:00',
                 'time_tolerance_minutes' => 15,
+                'detour_radius_km' => 0.0,
                 'seats' => 1,
                 'is_active' => true,
             ]
@@ -199,7 +219,7 @@ class DatabaseSeeder extends Seeder
                 'password' => $password,
                 'email_verified_at' => now(),
                 'phone' => '(27) 99455-6605',
-                'role' => UserRole::DRIVER,
+                'role' => UserRole::USER,
                 'organization_name' => 'Porto de Vitória',
                 'is_verified' => true,
                 'rating_avg' => 5.00,
@@ -234,6 +254,7 @@ class DatabaseSeeder extends Seeder
                 'days_of_week' => ['mon', 'tue', 'wed', 'thu', 'fri'],
                 'departure_time' => '06:55:00',
                 'time_tolerance_minutes' => 15,
+                'detour_radius_km' => 2.5,
                 'seats' => 2,
                 'is_active' => true,
             ]
@@ -246,7 +267,7 @@ class DatabaseSeeder extends Seeder
                 'password' => $password,
                 'email_verified_at' => now(),
                 'phone' => '(27) 99366-7706',
-                'role' => UserRole::PASSENGER,
+                'role' => UserRole::USER,
                 'organization_name' => 'Prefeitura de Vitória',
                 'is_verified' => true,
                 'rating_avg' => 4.92,
@@ -270,6 +291,7 @@ class DatabaseSeeder extends Seeder
                 'days_of_week' => ['mon', 'tue', 'wed', 'thu', 'fri'],
                 'departure_time' => '07:00:00',
                 'time_tolerance_minutes' => 15,
+                'detour_radius_km' => 0.0,
                 'seats' => 1,
                 'is_active' => true,
             ]

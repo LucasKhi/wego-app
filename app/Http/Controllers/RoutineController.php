@@ -55,6 +55,11 @@ class RoutineController extends Controller
                 'lat' => -20.3155,
                 'lng' => -40.3128,
             ],
+            'detourConfig' => [
+                'min' => (float) config('wego.detour.min_km', 0),
+                'max' => (float) config('wego.detour.max_km', 50),
+                'default' => (float) config('wego.detour.default_driver_km', 3),
+            ],
         ]);
     }
 
@@ -67,8 +72,15 @@ class RoutineController extends Controller
         $originLng = (float) $validated['origin_lng'];
         $masked = $this->privacyMaskService->maskCoordinates($originLat, $originLng, "user:{$user->id}");
 
+        $isDriver = ($validated['role_in_routine'] ?? null) === RoutineType::DRIVER->value;
+        $detourRadiusKm = $isDriver
+            ? round((float) ($validated['detour_radius_km'] ?? config('wego.detour.default_driver_km', 3)), 2)
+            : 0.0;
+
         $routine = $user->routines()->create([
             ...$validated,
+            'vehicle_id' => $isDriver ? ($validated['vehicle_id'] ?? null) : null,
+            'detour_radius_km' => $detourRadiusKm,
             'origin_public_lat' => $masked['lat'],
             'origin_public_lng' => $masked['lng'],
             'is_active' => $validated['is_active'] ?? true,
@@ -82,6 +94,17 @@ class RoutineController extends Controller
     public function update(UpdateRoutineRequest $request, Routine $routine): RedirectResponse
     {
         $validated = $request->validated();
+
+        $effectiveRole = $validated['role_in_routine'] ?? $routine->role_in_routine->value;
+
+        if ($effectiveRole === RoutineType::PASSENGER->value) {
+            $validated['detour_radius_km'] = 0.0;
+            $validated['vehicle_id'] = null;
+        } elseif (array_key_exists('detour_radius_km', $validated)) {
+            $validated['detour_radius_km'] = $validated['detour_radius_km'] !== null
+                ? round((float) $validated['detour_radius_km'], 2)
+                : (float) ($routine->detour_radius_km ?? config('wego.detour.default_driver_km', 3));
+        }
 
         if (isset($validated['origin_lat'], $validated['origin_lng'])) {
             $masked = $this->privacyMaskService->maskCoordinates(

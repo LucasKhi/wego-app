@@ -38,4 +38,25 @@ class RespondRideRequestRequest extends FormRequest
     {
         return $this->header('Idempotency-Key') ?: $this->input('idempotency_key');
     }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'decision.required' => 'Informe a ação desejada para esta solicitação.',
+            'decision.in' => 'A ação informada é inválida. Use aceitar, recusar ou cancelar.',
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return [
+            'decision' => 'decisão',
+        ];
+    }
 }

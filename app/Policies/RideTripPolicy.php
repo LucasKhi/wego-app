@@ -8,6 +8,11 @@ use App\Models\User;
 
 class RideTripPolicy
 {
+    public function before(User $user, string $ability): ?bool
+    {
+        return $user->isAdmin() ? true : null;
+    }
+
     public function view(User $user, RideTrip $rideTrip): bool
     {
         $rideTrip->loadMissing(['rideRequest.driverRoutine', 'rideRequest.passengerRoutine']);

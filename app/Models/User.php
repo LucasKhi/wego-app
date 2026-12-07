@@ -2,17 +2,27 @@
 
 namespace App\Models;
 
+use App\Casts\UserRoleCast;
 use App\Enums\UserRole;
+use App\Services\EmailVerificationCodeService;
 use Database\Factories\UserFactory;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-class User extends Authenticatable
+class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
+
+    /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'role' => UserRole::USER->value,
+    ];
 
     /**
      * @var list<string>
@@ -43,11 +53,46 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
-            'role' => UserRole::class,
+            'role' => UserRoleCast::class,
             'is_verified' => 'boolean',
             'rating_avg' => 'float',
             'trips_count' => 'integer',
         ];
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->role === UserRole::ADMIN;
+    }
+
+    public function isStandardUser(): bool
+    {
+        return ($this->role ?? UserRole::USER) === UserRole::USER;
+    }
+
+    public function hasRole(UserRole|string ...$roles): bool
+    {
+        $currentRole = strtoupper((string) ($this->role?->value ?? UserRole::USER->value));
+
+        foreach ($roles as $role) {
+            $expected = strtoupper($role instanceof UserRole ? $role->value : trim($role));
+
+            if ($expected !== '' && $currentRole === $expected) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function sendEmailVerificationNotification(): void
+    {
+        app(EmailVerificationCodeService::class)->issueAndSend($this);
+    }
+
+    public function emailVerificationCodes(): HasMany
+    {
+        return $this->hasMany(EmailVerificationCode::class);
     }
 
     public function vehicles(): HasMany

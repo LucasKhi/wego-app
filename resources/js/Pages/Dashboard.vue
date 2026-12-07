@@ -1,29 +1,30 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import { Head } from '@inertiajs/vue3';
+import { Head, Link } from '@inertiajs/vue3';
+import { ArrowRight } from 'lucide-vue-next';
 </script>
 
 <template>
-    <Head title="Dashboard" />
+    <Head title="Painel" />
 
     <AuthenticatedLayout>
         <template #header>
-            <h2
-                class="text-xl font-semibold leading-tight text-gray-800"
-            >
-                Dashboard
-            </h2>
+            <h1 class="wego-display">Painel</h1>
         </template>
 
-        <div class="py-12">
-            <div class="mx-auto max-w-7xl sm:px-6 lg:px-8">
-                <div
-                    class="overflow-hidden bg-white shadow-sm sm:rounded-lg"
+        <div class="rounded-wego-card border border-line bg-wego-bg p-6 shadow-wego-card">
+            <p class="font-body text-sm text-ink">
+                Você entrou na sua conta WeGo com sucesso.
+            </p>
+
+            <div class="mt-4">
+                <Link
+                    :href="route('routines.index')"
+                    class="inline-flex items-center gap-2 rounded-wego-btn bg-primary px-5 py-2.5 text-xs font-bold text-white shadow-wego-card transition hover:bg-primary-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2"
                 >
-                    <div class="p-6 text-gray-900">
-                        You're logged in!
-                    </div>
-                </div>
+                    Ir para Minhas Rotinas
+                    <ArrowRight class="h-4 w-4" aria-hidden="true" />
+                </Link>
             </div>
         </div>
     </AuthenticatedLayout>

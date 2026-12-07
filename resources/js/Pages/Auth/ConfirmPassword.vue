@@ -2,9 +2,9 @@
 import GuestLayout from '@/Layouts/GuestLayout.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
-import PrimaryButton from '@/Components/PrimaryButton.vue';
-import TextInput from '@/Components/TextInput.vue';
+import PasswordInput from '@/Components/PasswordInput.vue';
 import { Head, useForm } from '@inertiajs/vue3';
+import { ShieldAlert, ShieldCheck } from 'lucide-vue-next';
 
 const form = useForm({
     password: '',
@@ -19,37 +19,50 @@ const submit = () => {
 
 <template>
     <GuestLayout>
-        <Head title="Confirm Password" />
+        <Head title="Confirmar senha" />
 
-        <div class="mb-4 text-sm text-gray-600">
-            This is a secure area of the application. Please confirm your
-            password before continuing.
+        <div class="mb-6">
+            <div
+                class="mb-3 inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-primary-tint text-primary"
+            >
+                <ShieldAlert class="h-5 w-5" aria-hidden="true" />
+            </div>
+
+            <h1 class="font-display text-2xl font-extrabold tracking-tight text-ink">
+                Confirme sua senha
+            </h1>
+            <p class="mt-1.5 text-sm leading-relaxed text-ink-soft">
+                Esta é uma área protegida da plataforma. Informe sua senha atual para continuar com
+                segurança.
+            </p>
         </div>
 
-        <form @submit.prevent="submit">
+        <form class="space-y-4" @submit.prevent="submit">
             <div>
-                <InputLabel for="password" value="Password" />
-                <TextInput
+                <InputLabel for="password" value="Senha atual" class="text-ink" />
+
+                <PasswordInput
                     id="password"
-                    type="password"
-                    class="mt-1 block w-full"
                     v-model="form.password"
-                    required
+                    class="mt-1.5"
                     autocomplete="current-password"
+                    placeholder="Digite sua senha atual"
+                    required
                     autofocus
+                    :has-error="Boolean(form.errors.password)"
                 />
-                <InputError class="mt-2" :message="form.errors.password" />
+
+                <InputError class="mt-1.5" :message="form.errors.password" />
             </div>
 
-            <div class="mt-4 flex justify-end">
-                <PrimaryButton
-                    class="ms-4"
-                    :class="{ 'opacity-25': form.processing }"
-                    :disabled="form.processing"
-                >
-                    Confirm
-                </PrimaryButton>
-            </div>
+            <button
+                type="submit"
+                :disabled="form.processing"
+                class="flex w-full items-center justify-center gap-2 rounded-wego-btn bg-primary px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+                <ShieldCheck class="h-4 w-4" aria-hidden="true" />
+                <span>{{ form.processing ? 'Confirmando...' : 'Confirmar senha' }}</span>
+            </button>
         </form>
     </GuestLayout>
 </template>
