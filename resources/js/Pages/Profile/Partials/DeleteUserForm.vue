@@ -1,11 +1,9 @@
 <script setup>
-import DangerButton from '@/Components/DangerButton.vue';
+import WeGoButton from '@/Components/DesignSystem/WeGoButton.vue';
 import InputError from '@/Components/InputError.vue';
-import InputLabel from '@/Components/InputLabel.vue';
 import Modal from '@/Components/Modal.vue';
-import SecondaryButton from '@/Components/SecondaryButton.vue';
-import TextInput from '@/Components/TextInput.vue';
 import { useForm } from '@inertiajs/vue3';
+import { AlertTriangle, Trash2 } from 'lucide-vue-next';
 import { nextTick, ref } from 'vue';
 
 const confirmingUserDeletion = ref(false);
@@ -18,14 +16,14 @@ const form = useForm({
 const confirmUserDeletion = () => {
     confirmingUserDeletion.value = true;
 
-    nextTick(() => passwordInput.value.focus());
+    nextTick(() => passwordInput.value?.focus());
 };
 
 const deleteUser = () => {
     form.delete(route('profile.destroy'), {
         preserveScroll: true,
         onSuccess: () => closeModal(),
-        onError: () => passwordInput.value.focus(),
+        onError: () => passwordInput.value?.focus(),
         onFinish: () => form.reset(),
     });
 };
@@ -39,68 +37,76 @@ const closeModal = () => {
 </script>
 
 <template>
-    <section class="space-y-6">
+    <section class="space-y-5">
         <header>
-            <h2 class="text-lg font-medium text-gray-900">
-                Delete Account
-            </h2>
+            <div class="flex items-center gap-2">
+                <AlertTriangle class="h-5 w-5 text-danger" aria-hidden="true" />
+                <h2 class="wego-title text-danger">Excluir conta</h2>
+            </div>
 
-            <p class="mt-1 text-sm text-gray-600">
-                Once your account is deleted, all of its resources and data will
-                be permanently deleted. Before deleting your account, please
-                download any data or information that you wish to retain.
+            <p class="mt-1.5 font-body text-sm leading-relaxed text-ink-soft">
+                Ao excluir sua conta, todas as suas rotinas, solicitações e dados vinculados serão
+                removidos permanentemente. Essa ação não pode ser desfeita.
             </p>
         </header>
 
-        <DangerButton @click="confirmUserDeletion">Delete Account</DangerButton>
+        <WeGoButton variant="danger" @click="confirmUserDeletion">
+            <Trash2 class="h-4 w-4" aria-hidden="true" />
+            Excluir minha conta
+        </WeGoButton>
 
         <Modal :show="confirmingUserDeletion" @close="closeModal">
             <div class="p-6">
-                <h2
-                    class="text-lg font-medium text-gray-900"
-                >
-                    Are you sure you want to delete your account?
-                </h2>
+                <div class="flex items-start gap-3">
+                    <div
+                        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-danger-tint text-danger"
+                    >
+                        <AlertTriangle class="h-5 w-5" aria-hidden="true" />
+                    </div>
+                    <div>
+                        <h2 class="font-display text-lg font-extrabold text-ink">
+                            Tem certeza de que deseja excluir sua conta?
+                        </h2>
+                        <p class="mt-1 font-body text-sm leading-relaxed text-ink-soft">
+                            Todos os seus dados e registros de caronas serão removidos permanentemente.
+                            Digite sua senha atual para confirmar a exclusão definitiva.
+                        </p>
+                    </div>
+                </div>
 
-                <p class="mt-1 text-sm text-gray-600">
-                    Once your account is deleted, all of its resources and data
-                    will be permanently deleted. Please enter your password to
-                    confirm you would like to permanently delete your account.
-                </p>
+                <div class="mt-5">
+                    <label for="delete-account-password" class="block font-body text-xs font-semibold text-ink">
+                        Senha atual
+                    </label>
 
-                <div class="mt-6">
-                    <InputLabel
-                        for="password"
-                        value="Password"
-                        class="sr-only"
-                    />
-
-                    <TextInput
-                        id="password"
+                    <input
+                        id="delete-account-password"
                         ref="passwordInput"
                         v-model="form.password"
                         type="password"
-                        class="mt-1 block w-3/4"
-                        placeholder="Password"
+                        autocomplete="current-password"
+                        placeholder="Digite sua senha para confirmar"
                         @keyup.enter="deleteUser"
+                        class="mt-1.5 h-[44px] w-full rounded-wego-input border border-line bg-surface px-3.5 text-sm text-ink placeholder:text-ink-soft/80 transition focus:border-danger focus:bg-wego-bg focus:outline-none focus-visible:ring-2 focus-visible:ring-danger/30"
+                        :aria-invalid="form.errors.password ? 'true' : undefined"
                     />
 
                     <InputError :message="form.errors.password" class="mt-2" />
                 </div>
 
-                <div class="mt-6 flex justify-end">
-                    <SecondaryButton @click="closeModal">
-                        Cancel
-                    </SecondaryButton>
+                <div class="mt-6 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
+                    <WeGoButton variant="secondary" @click="closeModal">
+                        Cancelar
+                    </WeGoButton>
 
-                    <DangerButton
-                        class="ms-3"
-                        :class="{ 'opacity-25': form.processing }"
+                    <WeGoButton
+                        variant="danger"
+                        :loading="form.processing"
                         :disabled="form.processing"
                         @click="deleteUser"
                     >
-                        Delete Account
-                    </DangerButton>
+                        Confirmar exclusão
+                    </WeGoButton>
                 </div>
             </div>
         </Modal>

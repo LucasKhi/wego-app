@@ -3,9 +3,11 @@
 namespace Tests\Feature;
 
 use App\Enums\RoutineType;
+use App\Enums\UserRole;
 use App\Models\Routine;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Support\AppRoutes;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -16,7 +18,7 @@ class MatchingDiscoveryTest extends TestCase
 
     public function test_matches_index_returns_compatible_routines_with_lgpd_masking_and_excludes_incompatible(): void
     {
-        $passenger = User::factory()->create();
+        $passenger = User::factory()->create(['role' => UserRole::USER]);
         $passengerRoutine = Routine::factory()->passenger()->for($passenger)->create([
             'origin_label' => 'Av. Dante Michelini, 2100, Jardim Camburi, Vitória',
             'origin_lat' => -20.2602,
@@ -27,10 +29,12 @@ class MatchingDiscoveryTest extends TestCase
             'days_of_week' => ['mon', 'wed', 'fri'],
             'departure_time' => '07:20:00',
             'time_tolerance_minutes' => 15,
+            'detour_radius_km' => 0.0,
         ]);
 
         // Compatible driver (~0.6 km origin, same destination, overlapping days, 5 min diff)
         $compatibleDriver = User::factory()->create([
+            'role' => UserRole::USER,
             'phone' => '(27) 99811-2201',
         ]);
         $vehicle = Vehicle::factory()->for($compatibleDriver)->create([
@@ -47,6 +51,7 @@ class MatchingDiscoveryTest extends TestCase
             'days_of_week' => ['mon', 'tue', 'wed', 'thu', 'fri'],
             'departure_time' => '07:15:00',
             'time_tolerance_minutes' => 15,
+            'detour_radius_km' => 3.0,
         ]);
 
         // Incompatible #1: no overlapping days
@@ -82,7 +87,9 @@ class MatchingDiscoveryTest extends TestCase
             'time_tolerance_minutes' => 15,
         ]);
 
-        $response = $this->actingAs($passenger)->get(route('matches.index', [
+        $this->assertSame(url(AppRoutes::MATCHES_INDEX), route(AppRoutes::NAME_MATCHES_INDEX));
+
+        $response = $this->actingAs($passenger)->get(route(AppRoutes::NAME_MATCHES_INDEX, [
             'routine_id' => $passengerRoutine->id,
             'radius_km' => 5,
         ]));
@@ -94,6 +101,9 @@ class MatchingDiscoveryTest extends TestCase
             ->where('matches.0.candidate_routine.origin_is_masked', true)
             ->where('matches.0.candidate_routine.origin_lat', $compatibleRoutine->origin_public_lat)
             ->where('matches.0.candidate_routine.vehicle.plate', null)
+            ->where('matches.0.candidate_routine.detour_radius_km', 3)
+            ->where('matches.0.driver_detour_radius_km', 3)
+            ->where('matches.0.within_driver_detour', true)
             ->where('matches.0.common_days', ['mon', 'wed', 'fri'])
             ->where('matches.0.available_seats', 3)
             ->has('matches.0.cost_split.per_person_per_trip_brl')

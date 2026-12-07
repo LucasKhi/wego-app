@@ -25,4 +25,33 @@ class StoreReviewRequest extends FormRequest
             'comment' => ['nullable', 'string', 'max:600'],
         ];
     }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'ride_trip_id.required' => 'Selecione a viagem que deseja avaliar.',
+            'ride_trip_id.exists' => 'A viagem informada não foi encontrada.',
+            'rating.required' => 'Selecione uma nota de 1 a 5 estrelas.',
+            'rating.integer' => 'A nota da avaliação deve ser um número inteiro.',
+            'rating.min' => 'A nota mínima permitida é 1 estrela.',
+            'rating.max' => 'A nota máxima permitida é 5 estrelas.',
+            'comment.string' => 'O comentário deve ser um texto válido.',
+            'comment.max' => 'O comentário pode ter no máximo 600 caracteres.',
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return [
+            'ride_trip_id' => 'viagem',
+            'rating' => 'avaliação',
+            'comment' => 'comentário',
+        ];
+    }
 }

@@ -35,4 +35,35 @@ class StoreIncidentReportRequest extends FormRequest
             'description' => ['required', 'string', 'min:10', 'max:1500'],
         ];
     }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'ride_trip_id.exists' => 'A viagem vinculada ao relato não foi encontrada.',
+            'reported_user_id.required' => 'Informe o usuário envolvido na ocorrência.',
+            'reported_user_id.exists' => 'O usuário informado não foi encontrado.',
+            'reported_user_id.not_in' => 'Você não pode registrar uma ocorrência contra si mesmo.',
+            'category.required' => 'Selecione a categoria da ocorrência.',
+            'category.in' => 'A categoria de ocorrência selecionada é inválida.',
+            'description.required' => 'Descreva o ocorrido para registrar o relato.',
+            'description.min' => 'A descrição deve conter pelo menos 10 caracteres.',
+            'description.max' => 'A descrição pode ter no máximo 1.500 caracteres.',
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return [
+            'ride_trip_id' => 'viagem',
+            'reported_user_id' => 'usuário relatado',
+            'category' => 'categoria',
+            'description' => 'descrição',
+        ];
+    }
 }

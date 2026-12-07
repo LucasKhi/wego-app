@@ -1,9 +1,10 @@
 <script setup>
+import WeGoButton from '@/Components/DesignSystem/WeGoButton.vue';
 import InputError from '@/Components/InputError.vue';
-import InputLabel from '@/Components/InputLabel.vue';
-import PrimaryButton from '@/Components/PrimaryButton.vue';
-import TextInput from '@/Components/TextInput.vue';
+import PasswordInput from '@/Components/PasswordInput.vue';
+import PasswordStrengthChecklist from '@/Components/PasswordStrengthChecklist.vue';
 import { useForm } from '@inertiajs/vue3';
+import { CheckCircle2 } from 'lucide-vue-next';
 import { ref } from 'vue';
 
 const passwordInput = ref(null);
@@ -22,11 +23,11 @@ const updatePassword = () => {
         onError: () => {
             if (form.errors.password) {
                 form.reset('password', 'password_confirmation');
-                passwordInput.value.focus();
+                passwordInput.value?.focus();
             }
             if (form.errors.current_password) {
                 form.reset('current_password');
-                currentPasswordInput.value.focus();
+                currentPasswordInput.value?.focus();
             }
         },
     });
@@ -36,84 +37,96 @@ const updatePassword = () => {
 <template>
     <section>
         <header>
-            <h2 class="text-lg font-medium text-gray-900">
-                Update Password
-            </h2>
+            <h2 class="wego-title">Alterar senha</h2>
 
-            <p class="mt-1 text-sm text-gray-600">
-                Ensure your account is using a long, random password to stay
-                secure.
+            <p class="mt-1 font-body text-sm text-ink-soft">
+                Use uma senha forte e exclusiva para manter sua conta WeGo protegida.
             </p>
         </header>
 
-        <form @submit.prevent="updatePassword" class="mt-6 space-y-6">
+        <form @submit.prevent="updatePassword" class="mt-6 space-y-5">
             <div>
-                <InputLabel for="current_password" value="Current Password" />
+                <label for="current_password" class="mb-1.5 block font-body text-xs font-semibold text-ink">
+                    Senha atual
+                </label>
 
-                <TextInput
+                <PasswordInput
                     id="current_password"
                     ref="currentPasswordInput"
                     v-model="form.current_password"
-                    type="password"
-                    class="mt-1 block w-full"
                     autocomplete="current-password"
+                    placeholder="Digite sua senha atual"
+                    required
+                    :has-error="Boolean(form.errors.current_password)"
                 />
 
-                <InputError
-                    :message="form.errors.current_password"
-                    class="mt-2"
-                />
+                <InputError :message="form.errors.current_password" class="mt-2" />
             </div>
 
             <div>
-                <InputLabel for="password" value="New Password" />
+                <label for="new_password" class="mb-1.5 block font-body text-xs font-semibold text-ink">
+                    Nova senha
+                </label>
 
-                <TextInput
-                    id="password"
+                <PasswordInput
+                    id="new_password"
                     ref="passwordInput"
                     v-model="form.password"
-                    type="password"
-                    class="mt-1 block w-full"
+                    name="password"
                     autocomplete="new-password"
+                    placeholder="Crie uma nova senha forte"
+                    required
+                    :has-error="Boolean(form.errors.password)"
+                    aria-describedby="profile-password-checklist"
+                />
+
+                <PasswordStrengthChecklist
+                    id="profile-password-checklist"
+                    :password="form.password"
                 />
 
                 <InputError :message="form.errors.password" class="mt-2" />
             </div>
 
             <div>
-                <InputLabel
+                <label
                     for="password_confirmation"
-                    value="Confirm Password"
-                />
+                    class="mb-1.5 block font-body text-xs font-semibold text-ink"
+                >
+                    Confirmar nova senha
+                </label>
 
-                <TextInput
+                <PasswordInput
                     id="password_confirmation"
                     v-model="form.password_confirmation"
-                    type="password"
-                    class="mt-1 block w-full"
+                    name="password_confirmation"
                     autocomplete="new-password"
+                    placeholder="Repita a nova senha"
+                    required
+                    :has-error="Boolean(form.errors.password_confirmation)"
                 />
 
-                <InputError
-                    :message="form.errors.password_confirmation"
-                    class="mt-2"
-                />
+                <InputError :message="form.errors.password_confirmation" class="mt-2" />
             </div>
 
-            <div class="flex items-center gap-4">
-                <PrimaryButton :disabled="form.processing">Save</PrimaryButton>
+            <div class="flex flex-wrap items-center gap-4 pt-1">
+                <WeGoButton type="submit" :loading="form.processing" :disabled="form.processing">
+                    Atualizar senha
+                </WeGoButton>
 
                 <Transition
-                    enter-active-class="transition ease-in-out"
+                    enter-active-class="transition ease-in-out duration-200"
                     enter-from-class="opacity-0"
-                    leave-active-class="transition ease-in-out"
+                    leave-active-class="transition ease-in-out duration-200"
                     leave-to-class="opacity-0"
                 >
                     <p
                         v-if="form.recentlySuccessful"
-                        class="text-sm text-gray-600"
+                        role="status"
+                        class="inline-flex items-center gap-1.5 text-sm font-semibold text-accent-deep"
                     >
-                        Saved.
+                        <CheckCircle2 class="h-4 w-4" aria-hidden="true" />
+                        Senha atualizada com sucesso.
                     </p>
                 </Transition>
             </div>

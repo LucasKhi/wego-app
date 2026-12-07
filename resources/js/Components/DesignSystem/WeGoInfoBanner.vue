@@ -22,32 +22,36 @@ const styles = computed(() => {
     switch (props.tone) {
         case 'primary':
             return {
-                wrap: 'bg-primary-tint border-primary/15 text-ink',
+                wrap: 'bg-primary-tint border-primary/25 text-ink',
                 iconWrap: 'text-primary',
-                title: 'text-primary',
+                title: 'text-primary-deep',
                 icon: ShieldCheck,
+                role: 'status',
             };
         case 'warn':
             return {
-                wrap: 'bg-warn-tint border-warn/20 text-ink',
+                wrap: 'bg-warn-tint border-warn/30 text-ink',
                 iconWrap: 'text-warn',
-                title: 'text-warn',
+                title: 'text-amber-900',
                 icon: Info,
+                role: 'status',
             };
         case 'danger':
             return {
-                wrap: 'bg-danger-tint border-danger/20 text-ink',
+                wrap: 'bg-danger-tint border-danger/30 text-ink',
                 iconWrap: 'text-danger',
                 title: 'text-danger',
                 icon: AlertCircle,
+                role: 'alert',
             };
         case 'accent':
         default:
             return {
-                wrap: 'bg-accent-tint border-accent/20 text-ink',
+                wrap: 'bg-accent-tint border-accent/30 text-ink',
                 iconWrap: 'text-accent-deep',
                 title: 'text-accent-deep',
                 icon: CheckCircle2,
+                role: 'status',
             };
     }
 });
@@ -55,7 +59,8 @@ const styles = computed(() => {
 
 <template>
     <div
-        class="flex items-start gap-2.5 rounded-wego-card border px-3.5 py-3"
+        :role="styles.role"
+        class="flex items-start gap-3 rounded-wego-card border px-4 py-3 shadow-wego-card transition-colors duration-150"
         :class="styles.wrap"
     >
         <slot name="icon">
@@ -64,14 +69,19 @@ const styles = computed(() => {
                 class="mt-0.5 h-4 w-4 shrink-0"
                 :class="styles.iconWrap"
                 :stroke-width="2.2"
+                aria-hidden="true"
             />
         </slot>
 
         <div class="min-w-0 flex-1">
-            <p v-if="title" class="font-body text-xs font-semibold" :class="styles.title">
+            <p v-if="title" class="font-body text-xs font-bold leading-snug" :class="styles.title">
                 {{ title }}
             </p>
-            <p v-if="description" class="mt-0.5 font-body text-xs leading-relaxed text-ink-soft">
+            <p
+                v-if="description"
+                class="font-body text-xs leading-relaxed text-ink/90"
+                :class="{ 'mt-0.5': title }"
+            >
                 {{ description }}
             </p>
             <slot />

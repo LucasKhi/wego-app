@@ -13,7 +13,7 @@ use Inertia\Response;
 class ConfirmablePasswordController extends Controller
 {
     /**
-     * Show the confirm password view.
+     * Exibe a tela de confirmação de senha.
      */
     public function show(): Response
     {
@@ -21,16 +21,31 @@ class ConfirmablePasswordController extends Controller
     }
 
     /**
-     * Confirm the user's password.
+     * Confirma a senha do usuário autenticado antes de acessar áreas sensíveis.
+     *
+     * @throws ValidationException
      */
     public function store(Request $request): RedirectResponse
     {
+        $request->validate(
+            [
+                'password' => ['required', 'string'],
+            ],
+            [
+                'password.required' => 'Informe sua senha para continuar.',
+                'password.string' => 'A senha informada é inválida.',
+            ],
+            [
+                'password' => 'senha',
+            ],
+        );
+
         if (! Auth::guard('web')->validate([
             'email' => $request->user()->email,
-            'password' => $request->password,
+            'password' => (string) $request->password,
         ])) {
             throw ValidationException::withMessages([
-                'password' => __('auth.password'),
+                'password' => ['A senha informada está incorreta.'],
             ]);
         }
 

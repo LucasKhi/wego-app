@@ -152,6 +152,7 @@ class PrivacyMaskService
             'days_of_week' => $routine->days_of_week ?? [],
             'departure_time' => substr((string) $routine->departure_time, 0, 5),
             'time_tolerance_minutes' => $routine->time_tolerance_minutes,
+            'detour_radius_km' => (float) ($routine->detour_radius_km ?? 0),
             'seats' => $routine->seats,
             'available_seats' => $routine->availableSeats(),
             'is_active' => $routine->is_active,

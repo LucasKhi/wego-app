@@ -1,9 +1,11 @@
 <script setup>
+import { computed } from 'vue';
+
 defineOptions({
     inheritAttrs: false,
 });
 
-defineProps({
+const props = defineProps({
     modelValue: {
         type: [String, Number],
         default: '',
@@ -43,11 +45,30 @@ defineProps({
 });
 
 defineEmits(['update:modelValue']);
+
+const describedById = computed(() => {
+    if (!props.id) {
+        return undefined;
+    }
+    if (props.error) {
+        return `${props.id}-error`;
+    }
+    if (props.hint) {
+        return `${props.id}-hint`;
+    }
+    return undefined;
+});
+
+const fieldStateClasses = computed(() =>
+    props.error
+        ? 'border-danger bg-danger-tint/20 focus:border-danger focus-visible:ring-danger/30'
+        : 'border-line hover:border-primary/40 focus:border-primary focus-visible:ring-primary/25',
+);
 </script>
 
 <template>
     <div class="flex flex-col gap-1.5">
-        <label v-if="label" :for="id" class="wego-label">
+        <label v-if="label" :for="id" class="font-body text-xs font-semibold text-ink">
             {{ label }}
         </label>
 
@@ -58,10 +79,12 @@ defineEmits(['update:modelValue']);
                 :rows="rows"
                 :value="modelValue"
                 :placeholder="placeholder"
+                :aria-invalid="error ? 'true' : undefined"
+                :aria-describedby="describedById"
                 v-bind="$attrs"
                 @input="$emit('update:modelValue', $event.target.value)"
-                class="w-full rounded-wego-input border bg-surface px-3.5 py-[13px] font-body text-wego-body text-ink placeholder:text-ink-soft/70 transition focus:bg-wego-bg focus:outline-none focus:ring-2 focus:ring-primary/20"
-                :class="error ? 'border-danger focus:border-danger' : 'border-line focus:border-primary'"
+                class="w-full rounded-wego-input border bg-surface px-3.5 py-[12px] font-body text-wego-body text-ink placeholder:text-ink-soft/80 transition-colors duration-150 focus:bg-wego-bg focus:outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:bg-surface/60 disabled:opacity-65"
+                :class="fieldStateClasses"
             />
 
             <input
@@ -70,17 +93,28 @@ defineEmits(['update:modelValue']);
                 :type="type"
                 :value="modelValue"
                 :placeholder="placeholder"
+                :aria-invalid="error ? 'true' : undefined"
+                :aria-describedby="describedById"
                 v-bind="$attrs"
                 @input="$emit('update:modelValue', $event.target.value)"
-                class="h-[43px] w-full rounded-wego-input border bg-surface px-3.5 py-[13px] font-body text-wego-body text-ink placeholder:text-ink-soft/70 transition focus:bg-wego-bg focus:outline-none focus:ring-2 focus:ring-primary/20"
-                :class="error ? 'border-danger focus:border-danger' : 'border-line focus:border-primary'"
+                class="h-[44px] w-full rounded-wego-input border bg-surface px-3.5 py-2.5 font-body text-wego-body text-ink placeholder:text-ink-soft/80 transition-colors duration-150 focus:bg-wego-bg focus:outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:bg-surface/60 disabled:opacity-65"
+                :class="fieldStateClasses"
             />
         </div>
 
-        <p v-if="error" class="font-body text-wego-support font-medium text-danger">
+        <p
+            v-if="error"
+            :id="id ? `${id}-error` : undefined"
+            role="alert"
+            class="font-body text-wego-support font-semibold text-danger"
+        >
             {{ error }}
         </p>
-        <p v-else-if="hint" class="wego-support">
+        <p
+            v-else-if="hint"
+            :id="id ? `${id}-hint` : undefined"
+            class="font-body text-wego-support text-ink-soft"
+        >
             {{ hint }}
         </p>
     </div>

@@ -13,7 +13,7 @@ use Inertia\Response;
 class PasswordResetLinkController extends Controller
 {
     /**
-     * Display the password reset link request view.
+     * Exibe a tela de recuperação de senha.
      */
     public function create(): Response
     {
@@ -23,29 +23,51 @@ class PasswordResetLinkController extends Controller
     }
 
     /**
-     * Handle an incoming password reset link request.
+     * Envia o link de redefinição de senha para o e-mail informado.
      *
      * @throws ValidationException
      */
     public function store(Request $request): RedirectResponse
     {
-        $request->validate([
-            'email' => 'required|email',
+        $request->merge([
+            'email' => mb_strtolower(trim((string) $request->input('email', ''))),
         ]);
 
-        // We will send the password reset link to this user. Once we have attempted
-        // to send the link, we will examine the response then see the message we
-        // need to show to the user. Finally, we'll send out a proper response.
-        $status = Password::sendResetLink(
-            $request->only('email')
+        $request->validate(
+            [
+                'email' => ['required', 'email'],
+            ],
+            [
+                'email.required' => 'Informe seu endereço de e-mail.',
+                'email.email' => 'Informe um endereço de e-mail válido.',
+            ],
+            [
+                'email' => 'e-mail',
+            ],
         );
 
-        if ($status == Password::RESET_LINK_SENT) {
-            return back()->with('status', __($status));
+        $status = Password::sendResetLink(
+            $request->only('email'),
+        );
+
+        if ($status === Password::RESET_LINK_SENT) {
+            return back()->with(
+                'status',
+                'Enviamos o link de redefinição de senha para o seu e-mail. Verifique também a caixa de spam.',
+            );
         }
 
         throw ValidationException::withMessages([
-            'email' => [trans($status)],
+            'email' => [$this->translateLinkError($status)],
         ]);
+    }
+
+    private function translateLinkError(string $status): string
+    {
+        return match ($status) {
+            Password::INVALID_USER => 'Não encontramos nenhuma conta cadastrada com este endereço de e-mail.',
+            Password::RESET_THROTTLED => 'Aguarde alguns instantes antes de solicitar um novo link de recuperação.',
+            default => 'Não foi possível enviar o link de recuperação de senha. Tente novamente em instantes.',
+        };
     }
 }
