@@ -24,7 +24,6 @@ export const APP_ROUTES = Object.freeze({
     // Painel e Rotinas
     DASHBOARD: '/painel',
     ROUTINES_INDEX: '/minhas-rotinas',
-    ROUTINES_CREATE: '/oferecer-carona',
     ROUTINES_STORE: '/minhas-rotinas',
     ROUTINES_UPDATE: '/minhas-rotinas/{routine}',
     ROUTINES_TOGGLE: '/minhas-rotinas/{routine}/alternar',
@@ -79,7 +78,6 @@ export const ROUTE_NAMES = Object.freeze({
 
     DASHBOARD: 'dashboard',
     ROUTINES_INDEX: 'routines.index',
-    ROUTINES_CREATE: 'routines.create',
     ROUTINES_STORE: 'routines.store',
     ROUTINES_UPDATE: 'routines.update',
     ROUTINES_TOGGLE: 'routines.toggle',

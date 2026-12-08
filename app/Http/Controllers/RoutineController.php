@@ -36,33 +36,6 @@ class RoutineController extends Controller
         ]);
     }
 
-    public function create(Request $request): Response
-    {
-        $user = $request->user();
-
-        return Inertia::render('Routines/Create', [
-            'vehicles' => $user->vehicles()->get(['id', 'model', 'color', 'plate', 'default_seats']),
-            'dayOptions' => DayOfWeek::options(),
-            'routineTypes' => array_map(
-                static fn (RoutineType $type): array => [
-                    'value' => $type->value,
-                    'label' => $type->label(),
-                    'short' => $type->shortLabel(),
-                ],
-                RoutineType::cases()
-            ),
-            'defaultCenter' => [
-                'lat' => -20.3155,
-                'lng' => -40.3128,
-            ],
-            'detourConfig' => [
-                'min' => (float) config('wego.detour.min_km', 0),
-                'max' => (float) config('wego.detour.max_km', 50),
-                'default' => (float) config('wego.detour.default_driver_km', 3),
-            ],
-        ]);
-    }
-
     public function store(StoreRoutineRequest $request): RedirectResponse
     {
         $user = $request->user();

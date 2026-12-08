@@ -8,15 +8,19 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import L from 'leaflet';
 import {
+    Calendar,
     Car,
+    History,
     Loader2,
+    LogOut,
     MapPin,
+    Menu,
     PauseCircle,
     Pencil,
     PlayCircle,
-    Plus,
     Route,
     Search,
+    Shield,
     Trash2,
     X,
 } from 'lucide-vue-next';
@@ -91,6 +95,8 @@ const searchingDest = ref(false);
 const resolvingSearch = ref(false);
 const destResults = ref([]);
 const destSearchCompleted = ref(false);
+const searchFeedback = ref('');
+const menuOpen = ref(false);
 
 // Full-screen Route Overlay state
 const routeOverlayOpen = ref(false);
@@ -320,6 +326,7 @@ async function queryDestinations(query, signal) {
 
 function handleDestInput() {
     selectedDest.value = null;
+    searchFeedback.value = '';
     const query = searchDestQuery.value.trim();
 
     if (destDebounceTimer) {
@@ -369,6 +376,7 @@ function selectDestination(item) {
 function clearDestination() {
     searchDestQuery.value = '';
     selectedDest.value = null;
+    searchFeedback.value = '';
     closeDestDropdown();
 }
 
@@ -402,6 +410,7 @@ function onDestBlur() {
 
 async function handleSearch() {
     closeDestDropdown();
+    searchFeedback.value = '';
     if (resolvingSearch.value) return;
 
     const typedQuery = searchDestQuery.value.trim();
@@ -453,15 +462,8 @@ async function handleSearch() {
             resolvingSearch.value = false;
         }
 
-        // Fallback if offline/no match found: redirect to Create pre-filled with typed destination
-        router.get(
-            route('routines.create', {
-                origin_label: resolvedOrigin.label,
-                origin_lat: resolvedOrigin.lat,
-                origin_lng: resolvedOrigin.lng,
-                destination_label: typedQuery,
-            }),
-        );
+        searchFeedback.value = 'Local não encontrado. Tente outro endereço ou bairro.';
+        destInputEl.value?.focus();
         return;
     }
 
@@ -488,7 +490,26 @@ async function handleSearch() {
     }
 
     // No routines and no destination typed -> focus destination input
-    destInputEl.value?.focus();
+    focusHomeSearch();
+}
+
+function focusHomeSearch() {
+    if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    nextTick(() => {
+        destInputEl.value?.focus();
+    });
+}
+
+function closeMenu() {
+    menuOpen.value = false;
+}
+
+function handleMenuKeydown(event) {
+    if (event.key === 'Escape' && menuOpen.value) {
+        closeMenu();
+    }
 }
 
 function closeRouteOverlay() {
@@ -569,6 +590,10 @@ function confirmRemoveRoutine() {
 }
 
 onMounted(() => {
+    if (typeof document !== 'undefined') {
+        document.addEventListener('keydown', handleMenuKeydown);
+    }
+
     if (heroMapEl.value) {
         const [initLat, initLng] = getHeroFallbackCoords();
         heroMap = L.map(heroMapEl.value, {
@@ -615,6 +640,9 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+    if (typeof document !== 'undefined') {
+        document.removeEventListener('keydown', handleMenuKeydown);
+    }
     if (destDebounceTimer) clearTimeout(destDebounceTimer);
     if (destBlurTimer) clearTimeout(destBlurTimer);
     if (destAbortController) destAbortController.abort();
@@ -637,7 +665,11 @@ onBeforeUnmount(() => {
                 class="rounded-none bg-primary px-4 pb-28 pt-[max(1.25rem,env(safe-area-inset-top))] text-white md:rounded-xl md:px-6 md:pt-6"
             >
                 <div class="flex items-center justify-between gap-3">
-                    <div class="flex min-w-0 items-center gap-3">
+                    <Link
+                        :href="route('profile.edit')"
+                        aria-label="Abrir perfil"
+                        class="inline-flex min-h-[44px] min-w-0 items-center gap-3 rounded-xl py-0.5 pr-2 transition hover:opacity-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-primary active:scale-[0.99]"
+                    >
                         <WeGoAvatar
                             :name="user?.name || 'WeGo'"
                             size="sm"
@@ -647,15 +679,19 @@ onBeforeUnmount(() => {
                         <h1 class="truncate font-display text-xl font-extrabold tracking-tight text-white">
                             {{ firstName }}
                         </h1>
-                    </div>
-
-                    <Link
-                        :href="route('routines.create')"
-                        class="inline-flex min-h-[40px] shrink-0 touch-manipulation items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-sm font-bold text-primary shadow-sm transition hover:bg-pastel-lavender focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-primary active:scale-[0.985]"
-                    >
-                        <Plus class="h-4 w-4 shrink-0" :stroke-width="2.5" aria-hidden="true" />
-                        <span>Nova rotina</span>
                     </Link>
+
+                    <button
+                        type="button"
+                        :aria-label="menuOpen ? 'Fechar menu' : 'Abrir menu'"
+                        :aria-expanded="menuOpen"
+                        aria-controls="home-liquid-glass-menu"
+                        @click="menuOpen = !menuOpen"
+                        class="inline-flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center rounded-xl border border-white/25 bg-white/15 text-white backdrop-blur-md transition hover:bg-white/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-primary active:scale-[0.985]"
+                    >
+                        <X v-if="menuOpen" class="h-5 w-5" :stroke-width="2.2" aria-hidden="true" />
+                        <Menu v-else class="h-5 w-5" :stroke-width="2.2" aria-hidden="true" />
+                    </button>
                 </div>
             </section>
 
@@ -805,6 +841,14 @@ onBeforeUnmount(() => {
                                 </div>
                             </div>
 
+                            <p
+                                v-if="searchFeedback"
+                                role="status"
+                                class="mt-1.5 rounded-lg border border-warn/25 bg-pastel-butter px-2.5 py-1.5 text-xs font-medium text-ink"
+                            >
+                                {{ searchFeedback }}
+                            </p>
+
                             <!-- Row 3: Primary Search CTA (rounded-xl) -->
                             <button
                                 type="submit"
@@ -853,12 +897,10 @@ onBeforeUnmount(() => {
                     </div>
                     <h3 class="wego-title mt-3.5">Nenhuma rotina cadastrada</h3>
                     <div class="mt-4 flex justify-center">
-                        <Link :href="route('routines.create')" class="w-full sm:w-auto">
-                            <WeGoButton size="md" class="w-full sm:w-auto">
-                                <Plus class="h-4 w-4" :stroke-width="2.4" aria-hidden="true" />
-                                Nova rotina
-                            </WeGoButton>
-                        </Link>
+                        <WeGoButton size="md" class="w-full sm:w-auto" @click="focusHomeSearch">
+                            <Search class="h-4 w-4" :stroke-width="2.4" aria-hidden="true" />
+                            Buscar trajeto no mapa
+                        </WeGoButton>
                     </div>
                 </div>
 
@@ -1133,6 +1175,97 @@ onBeforeUnmount(() => {
             :passenger-routine-id="firstActivePassengerRoutine?.id ?? null"
             @close="closeRouteOverlay"
         />
+
+        <!-- Liquid Glass Floating Menu -->
+        <Teleport to="body">
+            <div
+                v-if="menuOpen"
+                class="fixed inset-0 z-[900]"
+            >
+                <div
+                    class="fixed inset-0 bg-ink/20 backdrop-blur-[2px]"
+                    aria-hidden="true"
+                    @click="closeMenu"
+                />
+
+                <div class="pointer-events-none fixed inset-x-0 top-0 mx-auto flex max-w-6xl justify-end px-4 pt-[max(4.5rem,calc(env(safe-area-inset-top)+3.75rem))] md:px-6 md:pt-20">
+                    <nav
+                        id="home-liquid-glass-menu"
+                        aria-label="Menu rápido"
+                        class="wego-glass-surface pointer-events-auto w-64 rounded-xl border border-white/80 p-2 shadow-wego-dock"
+                    >
+                        <Link
+                            v-if="user?.is_admin"
+                            :href="route('admin.dashboard')"
+                            @click="closeMenu"
+                            class="flex min-h-[48px] w-full touch-manipulation items-center gap-3 rounded-xl px-2.5 py-2 text-sm font-semibold text-ink transition hover:bg-pastel-lavender/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                        >
+                            <span
+                                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-pastel-lavender text-primary"
+                                aria-hidden="true"
+                            >
+                                <Shield class="h-4 w-4" :stroke-width="2.1" />
+                            </span>
+                            <span>Admin</span>
+                        </Link>
+
+                        <Link
+                            :href="route('rides.index')"
+                            @click="closeMenu"
+                            class="flex min-h-[48px] w-full touch-manipulation items-center gap-3 rounded-xl px-2.5 py-2 text-sm font-semibold text-ink transition hover:bg-pastel-sage/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                        >
+                            <span
+                                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-pastel-sage text-accent-deep"
+                                aria-hidden="true"
+                            >
+                                <Calendar class="h-4 w-4" :stroke-width="2.1" />
+                            </span>
+                            <span>Minhas caronas</span>
+                        </Link>
+
+                        <button
+                            type="button"
+                            disabled
+                            aria-disabled="true"
+                            class="flex min-h-[48px] w-full cursor-not-allowed items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-sm font-semibold text-ink-soft opacity-80"
+                        >
+                            <span class="flex items-center gap-3">
+                                <span
+                                    class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-surface text-ink-soft"
+                                    aria-hidden="true"
+                                >
+                                    <History class="h-4 w-4" :stroke-width="2.1" />
+                                </span>
+                                <span>Histórico</span>
+                            </span>
+                            <span
+                                class="shrink-0 rounded-md bg-pastel-butter px-2 py-0.5 text-[11px] font-semibold text-warn"
+                            >
+                                Em breve
+                            </span>
+                        </button>
+
+                        <div class="my-1.5 border-t border-line" />
+
+                        <Link
+                            :href="route('logout')"
+                            method="post"
+                            as="button"
+                            @click="closeMenu"
+                            class="flex min-h-[48px] w-full touch-manipulation items-center gap-3 rounded-xl px-2.5 py-2 text-left text-sm font-semibold text-danger transition hover:bg-pastel-rose/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-danger/40"
+                        >
+                            <span
+                                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-pastel-rose text-danger"
+                                aria-hidden="true"
+                            >
+                                <LogOut class="h-4 w-4" :stroke-width="2.1" />
+                            </span>
+                            <span>Sair</span>
+                        </Link>
+                    </nav>
+                </div>
+            </div>
+        </Teleport>
     </AuthenticatedLayout>
 </template>
 

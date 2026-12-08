@@ -47,8 +47,6 @@ final class AppRoutes
 
     public const ROUTINES_INDEX = '/minhas-rotinas';
 
-    public const ROUTINES_CREATE = '/oferecer-carona';
-
     public const ROUTINES_STORE = '/minhas-rotinas';
 
     public const ROUTINES_UPDATE = '/minhas-rotinas/{routine}';
@@ -136,8 +134,6 @@ final class AppRoutes
 
     public const NAME_ROUTINES_INDEX = 'routines.index';
 
-    public const NAME_ROUTINES_CREATE = 'routines.create';
-
     public const NAME_ROUTINES_STORE = 'routines.store';
 
     public const NAME_ROUTINES_UPDATE = 'routines.update';
@@ -209,7 +205,6 @@ final class AppRoutes
             self::NAME_LOGOUT => self::LOGOUT,
             self::NAME_DASHBOARD => self::DASHBOARD,
             self::NAME_ROUTINES_INDEX => self::ROUTINES_INDEX,
-            self::NAME_ROUTINES_CREATE => self::ROUTINES_CREATE,
             self::NAME_ROUTINES_STORE => self::ROUTINES_STORE,
             self::NAME_ROUTINES_UPDATE => self::ROUTINES_UPDATE,
             self::NAME_ROUTINES_TOGGLE => self::ROUTINES_TOGGLE,

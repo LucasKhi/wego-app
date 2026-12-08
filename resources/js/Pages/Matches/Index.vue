@@ -7,7 +7,6 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import {
     ChevronRight,
     Compass,
-    Plus,
     Route,
     ShieldCheck,
     Star,
@@ -106,10 +105,9 @@ function detourShortLabel(detourKm) {
                 </div>
                 <h2 class="wego-title mt-4">Crie uma rotina primeiro</h2>
                 <div class="mt-5 flex justify-center">
-                    <Link :href="route('routines.create')" class="w-full sm:w-auto">
+                    <Link :href="route('routines.index')" class="w-full sm:w-auto">
                         <WeGoButton size="lg" class="w-full sm:w-auto">
-                            <Plus class="h-5 w-5" :stroke-width="2.2" aria-hidden="true" />
-                            Nova rotina
+                            Ir para o início
                         </WeGoButton>
                     </Link>
                 </div>

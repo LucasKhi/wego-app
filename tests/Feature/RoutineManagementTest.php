@@ -53,18 +53,18 @@ class RoutineManagementTest extends TestCase
         $this->assertNotEquals($routine->origin_lng, $routine->origin_public_lng);
     }
 
-    public function test_driver_can_create_ride_with_detour_radius_km_and_view_it_serialized_in_inertia(): void
+    public function test_legacy_create_routine_route_returns_not_found(): void
     {
         $user = User::factory()->create(['role' => UserRole::USER]);
 
         $this->actingAs($user)
-            ->get(AppRoutes::ROUTINES_CREATE)
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->component('Routines/Create')
-                ->where('detourConfig.min', 0)
-                ->where('detourConfig.max', 50)
-            );
+            ->get('/oferecer-carona')
+            ->assertNotFound();
+    }
+
+    public function test_driver_can_create_ride_with_detour_radius_km_and_view_it_serialized_in_inertia(): void
+    {
+        $user = User::factory()->create(['role' => UserRole::USER]);
 
         $this->actingAs($user)
             ->post(AppRoutes::ROUTINES_STORE, [
@@ -118,27 +118,27 @@ class RoutineManagementTest extends TestCase
         ];
 
         $negativeResponse = $this->actingAs($user)
-            ->from(AppRoutes::ROUTINES_CREATE)
+            ->from(AppRoutes::ROUTINES_INDEX)
             ->post(AppRoutes::ROUTINES_STORE, [
                 ...$basePayload,
                 'detour_radius_km' => -1,
             ]);
 
         $negativeResponse
-            ->assertRedirect(AppRoutes::ROUTINES_CREATE)
+            ->assertRedirect(AppRoutes::ROUTINES_INDEX)
             ->assertSessionHasErrors([
                 'detour_radius_km' => 'O raio de desvio deve ser de no mínimo 0 km.',
             ]);
 
         $aboveLimitResponse = $this->actingAs($user)
-            ->from(AppRoutes::ROUTINES_CREATE)
+            ->from(AppRoutes::ROUTINES_INDEX)
             ->post(AppRoutes::ROUTINES_STORE, [
                 ...$basePayload,
                 'detour_radius_km' => 55,
             ]);
 
         $aboveLimitResponse
-            ->assertRedirect(AppRoutes::ROUTINES_CREATE)
+            ->assertRedirect(AppRoutes::ROUTINES_INDEX)
             ->assertSessionHasErrors([
                 'detour_radius_km' => 'O raio de desvio máximo permitido é de 50 km.',
             ]);
@@ -295,9 +295,9 @@ class RoutineManagementTest extends TestCase
 
         // Missing time_tolerance_minutes fails validation for passenger
         $this->actingAs($user)
-            ->from(AppRoutes::ROUTINES_CREATE)
+            ->from(AppRoutes::ROUTINES_INDEX)
             ->post(AppRoutes::ROUTINES_STORE, $basePayload)
-            ->assertRedirect(AppRoutes::ROUTINES_CREATE)
+            ->assertRedirect(AppRoutes::ROUTINES_INDEX)
             ->assertSessionHasErrors('time_tolerance_minutes');
 
         // Providing time_tolerance_minutes = 20 persists properly

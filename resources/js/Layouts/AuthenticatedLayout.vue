@@ -1,6 +1,5 @@
 <script setup>
-import BottomNav from '@/Components/BottomNav.vue';
-import WeGoInfoBanner from '@/Components/DesignSystem/WeGoInfoBanner.vue';
+import WeGoAvatar from '@/Components/DesignSystem/WeGoAvatar.vue';
 import WeGoLogo from '@/Components/DesignSystem/WeGoLogo.vue';
 import { getNavigationItems } from '@/constants/routes';
 import { Link, usePage } from '@inertiajs/vue3';
@@ -16,8 +15,6 @@ defineProps({
 
 const page = usePage();
 const user = computed(() => page.props.auth?.user ?? null);
-const flashSuccess = computed(() => page.props.flash?.success);
-const flashError = computed(() => page.props.flash?.error);
 
 const iconMap = {
     home: Home,
@@ -53,7 +50,7 @@ const desktopNav = computed(() =>
                 <Link
                     :href="route('routines.index')"
                     class="inline-flex min-h-[44px] items-center rounded-xl px-1.5 py-1 transition hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-                    aria-label="Ir para Minhas Rotinas"
+                    aria-label="Ir para o início"
                 >
                     <WeGoLogo size="sm" />
                 </Link>
@@ -87,27 +84,34 @@ const desktopNav = computed(() =>
                 <div class="flex items-center gap-2">
                     <slot name="header-action" />
 
-                    <!-- Desktop account pill -->
+                    <!-- Desktop account pill (clickable avatar/name -> profile) -->
                     <div
                         v-if="user"
-                        class="hidden min-h-[44px] items-center gap-2 rounded-xl border border-line/90 bg-white/85 py-1 pl-3.5 pr-1 shadow-sm md:flex"
+                        class="hidden min-h-[44px] items-center gap-1 rounded-xl border border-line/90 bg-white/85 p-1 shadow-sm md:flex"
                     >
-                        <span class="max-w-[120px] truncate text-xs font-semibold text-ink">
-                            {{ user.name.split(' ')[0] }}
-                        </span>
-                        <span
-                            v-if="user.is_admin"
-                            class="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold tracking-wide text-white"
-                            title="Conta com privilégios administrativos"
+                        <Link
+                            :href="route('profile.edit')"
+                            aria-label="Abrir perfil"
+                            class="inline-flex min-h-[40px] touch-manipulation items-center gap-2 rounded-xl px-2 py-1 transition hover:bg-primary-tint/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                         >
-                            ADM
-                        </span>
-                        <ShieldCheck
-                            v-if="user.has_verified_email || user.is_verified"
-                            class="h-4 w-4 shrink-0 text-accent-deep"
-                            title="E-mail verificado"
-                            aria-label="E-mail verificado"
-                        />
+                            <WeGoAvatar :name="user.name" size="sm" class="!h-8 !w-8 text-[11px]" />
+                            <span class="max-w-[120px] truncate text-xs font-semibold text-ink">
+                                {{ user.name.split(' ')[0] }}
+                            </span>
+                            <span
+                                v-if="user.is_admin"
+                                class="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold tracking-wide text-white"
+                                title="Conta com privilégios administrativos"
+                            >
+                                ADM
+                            </span>
+                            <ShieldCheck
+                                v-if="user.has_verified_email || user.is_verified"
+                                class="h-4 w-4 shrink-0 text-accent-deep"
+                                title="E-mail verificado"
+                                aria-label="E-mail verificado"
+                            />
+                        </Link>
                         <Link
                             :href="route('logout')"
                             method="post"
@@ -120,18 +124,27 @@ const desktopNav = computed(() =>
                         </Link>
                     </div>
 
-                    <!-- Mobile accessible logout button -->
-                    <Link
-                        v-if="user"
-                        :href="route('logout')"
-                        method="post"
-                        as="button"
-                        class="inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl border border-line/80 bg-white/80 text-ink-soft transition hover:bg-pastel-rose hover:text-danger focus:outline-none focus-visible:ring-2 focus-visible:ring-danger/50 md:hidden"
-                        title="Sair da conta"
-                        aria-label="Sair da conta"
-                    >
-                        <LogOut class="h-5 w-5" :stroke-width="2" aria-hidden="true" />
-                    </Link>
+                    <!-- Mobile subpages quick profile + logout -->
+                    <div v-if="user" class="flex items-center gap-1.5 md:hidden">
+                        <Link
+                            :href="route('profile.edit')"
+                            aria-label="Abrir perfil"
+                            class="inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl transition hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                        >
+                            <WeGoAvatar :name="user.name" size="sm" />
+                        </Link>
+
+                        <Link
+                            :href="route('logout')"
+                            method="post"
+                            as="button"
+                            class="inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl border border-line/80 bg-white/80 text-ink-soft transition hover:bg-pastel-rose hover:text-danger focus:outline-none focus-visible:ring-2 focus-visible:ring-danger/50"
+                            title="Sair da conta"
+                            aria-label="Sair da conta"
+                        >
+                            <LogOut class="h-5 w-5" :stroke-width="2" aria-hidden="true" />
+                        </Link>
+                    </div>
                 </div>
             </div>
         </header>
@@ -143,11 +156,11 @@ const desktopNav = computed(() =>
             </div>
         </div>
 
-        <!-- Main content area with generous mobile clearance above floating Liquid Glass dock -->
+        <!-- Main content area -->
         <main
             id="conteudo-principal"
             tabindex="-1"
-            class="mx-auto w-full min-w-0 pb-32 focus:outline-none md:max-w-5xl md:pb-14"
+            class="mx-auto w-full min-w-0 pb-[max(2rem,env(safe-area-inset-bottom))] focus:outline-none md:max-w-5xl md:pb-14"
             :class="
                 hideMobileHeader
                     ? 'max-w-none px-0 pt-0 md:px-6 md:pt-7'
@@ -156,8 +169,5 @@ const desktopNav = computed(() =>
         >
             <slot />
         </main>
-
-        <!-- Fixed Mobile Floating Liquid Glass Tab Bar -->
-        <BottomNav />
     </div>
 </template>

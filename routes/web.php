@@ -32,8 +32,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Rotinas recorrentes
     Route::get(AppRoutes::ROUTINES_INDEX, [RoutineController::class, 'index'])
         ->name(AppRoutes::NAME_ROUTINES_INDEX);
-    Route::get(AppRoutes::ROUTINES_CREATE, [RoutineController::class, 'create'])
-        ->name(AppRoutes::NAME_ROUTINES_CREATE);
     Route::post(AppRoutes::ROUTINES_STORE, [RoutineController::class, 'store'])
         ->name(AppRoutes::NAME_ROUTINES_STORE);
     Route::patch(AppRoutes::ROUTINES_UPDATE, [RoutineController::class, 'update'])
