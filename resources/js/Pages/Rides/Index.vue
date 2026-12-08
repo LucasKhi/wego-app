@@ -209,9 +209,36 @@ function submitIncident() {
 }
 
 function formatBrl(value) {
-    return Number(value).toLocaleString('pt-BR', {
+    return Number(value ?? 0).toLocaleString('pt-BR', {
         style: 'currency',
         currency: 'BRL',
+    });
+}
+
+function formatKm(value) {
+    const num = Number(value ?? 0);
+    if (Number.isNaN(num)) return '0';
+    return num.toLocaleString('pt-BR', {
+        minimumFractionDigits: Number.isInteger(num) ? 0 : 1,
+        maximumFractionDigits: 1,
+    });
+}
+
+function formatRatePerKm(value) {
+    const num = Number(value ?? 0);
+    if (Number.isNaN(num)) return '0,000000';
+    return num.toLocaleString('pt-BR', {
+        minimumFractionDigits: 6,
+        maximumFractionDigits: 6,
+    });
+}
+
+function formatPercent(value) {
+    const num = Number(value ?? 12);
+    if (Number.isNaN(num)) return '12';
+    return num.toLocaleString('pt-BR', {
+        minimumFractionDigits: Number.isInteger(num) ? 0 : 1,
+        maximumFractionDigits: 2,
     });
 }
 
@@ -282,7 +309,7 @@ function statusBadgeTone(status) {
                     class="wego-card-calm border-dashed border-primary/30 px-6 py-10 text-center"
                 >
                     <div
-                        class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/15 bg-pastel-lavender text-primary shadow-sm"
+                        class="mx-auto flex h-14 w-14 items-center justify-center rounded-xl border border-primary/15 bg-pastel-lavender text-primary shadow-sm"
                         aria-hidden="true"
                     >
                         <Car class="h-7 w-7" :stroke-width="2" />
@@ -373,6 +400,49 @@ function statusBadgeTone(status) {
 
                     <DayChips :days="req.selected_days" :options="dayOptions" compact />
 
+                    <!-- Transparent Pricing Summary (Ride Request) -->
+                    <div
+                        v-if="req.pricing && req.pricing.base_contribution_brl !== undefined"
+                        class="rounded-xl border border-line/80 bg-surface px-3.5 py-2.5 text-xs"
+                    >
+                        <div v-if="!req.is_driver" class="space-y-1">
+                            <div class="flex flex-wrap items-center justify-between gap-2 text-ink-soft">
+                                <span>
+                                    {{ formatKm(req.pricing.shared_distance_km) }} km
+                                    <template v-if="req.pricing.base_rate_per_km_formatted">
+                                        · R$ {{ formatRatePerKm(req.pricing.base_rate_per_km_formatted) }}/km
+                                    </template>
+                                </span>
+                                <span
+                                    v-if="req.pricing.minimum_applied"
+                                    class="rounded-lg bg-pastel-butter px-2 py-0.5 text-[11px] font-bold text-warn"
+                                >
+                                    Mínimo aplicado
+                                </span>
+                            </div>
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="text-ink-soft">
+                                    Base {{ formatBrl(req.pricing.base_contribution_brl) }} + taxa
+                                    {{ formatPercent(req.pricing.service_fee_percent) }}%
+                                    ({{ formatBrl(req.pricing.service_fee_brl) }})
+                                </span>
+                                <strong class="font-display text-sm font-extrabold text-accent-deep">
+                                    {{ formatBrl(req.pricing.total_passenger_brl) }}
+                                </strong>
+                            </div>
+                        </div>
+
+                        <div v-else class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-ink-soft">
+                                {{ formatKm(req.pricing.shared_distance_km) }} km · taxa app
+                                {{ formatBrl(req.pricing.app_receives_brl ?? req.pricing.service_fee_brl) }}
+                            </span>
+                            <strong class="font-display text-sm font-extrabold text-accent-deep">
+                                Você recebe {{ formatBrl(req.pricing.driver_receives_brl ?? req.pricing.base_contribution_brl) }}
+                            </strong>
+                        </div>
+                    </div>
+
                     <!-- Actions -->
                     <div
                         v-if="req.can_respond || req.can_cancel"
@@ -420,7 +490,7 @@ function statusBadgeTone(status) {
                     class="wego-card-calm border-dashed border-primary/30 px-6 py-10 text-center"
                 >
                     <div
-                        class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-sky-ink/15 bg-pastel-sky text-sky-ink shadow-sm"
+                        class="mx-auto flex h-14 w-14 items-center justify-center rounded-xl border border-sky-ink/15 bg-pastel-sky text-sky-ink shadow-sm"
                         aria-hidden="true"
                     >
                         <Calendar class="h-7 w-7" :stroke-width="2" />
@@ -498,6 +568,96 @@ function statusBadgeTone(status) {
                             <Check class="h-3.5 w-3.5" :stroke-width="2.2" aria-hidden="true" />
                             Passageiro
                         </span>
+
+                        <span
+                            v-if="Number(trip.pricing?.refund_amount_brl ?? 0) > 0"
+                            class="inline-flex min-h-[26px] items-center rounded-lg bg-pastel-butter px-2.5 py-0.5 text-xs font-bold text-warn"
+                        >
+                            Estorno: {{ formatBrl(trip.pricing.refund_amount_brl) }}
+                        </span>
+                    </div>
+
+                    <!-- Passenger Pricing Breakdown on Trip -->
+                    <div
+                        v-if="!trip.is_driver && trip.pricing && trip.pricing.base_contribution_brl !== undefined"
+                        class="space-y-1 rounded-xl border border-line/80 bg-surface px-3.5 py-2.5 text-xs"
+                    >
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-ink-soft">
+                            <span>
+                                {{ formatKm(trip.pricing.shared_distance_km) }} km
+                                <template v-if="trip.pricing.base_rate_per_km_formatted">
+                                    · R$ {{ formatRatePerKm(trip.pricing.base_rate_per_km_formatted) }}/km
+                                </template>
+                            </span>
+                            <span
+                                v-if="trip.pricing.minimum_applied"
+                                class="rounded-lg bg-pastel-butter px-2 py-0.5 text-[11px] font-bold text-warn"
+                            >
+                                Mínimo aplicado
+                            </span>
+                        </div>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-ink-soft">
+                                Base {{ formatBrl(trip.pricing.base_contribution_brl) }} + taxa
+                                {{ formatPercent(trip.pricing.service_fee_percent) }}%
+                                ({{ formatBrl(trip.pricing.service_fee_brl) }})
+                            </span>
+                            <strong class="font-display text-sm font-extrabold text-accent-deep">
+                                {{ formatBrl(trip.pricing.total_passenger_brl) }}
+                            </strong>
+                        </div>
+                    </div>
+
+                    <!-- Driver Consolidated Financial Summary on Trip -->
+                    <div
+                        v-if="trip.is_driver && trip.driver_trip_summary"
+                        class="space-y-2 rounded-xl border border-accent-deep/20 bg-pastel-sage/50 p-3.5 text-xs"
+                    >
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="font-display text-xs font-extrabold text-ink">
+                                Resumo financeiro da viagem
+                            </span>
+                            <span class="font-semibold text-ink-soft">
+                                <template v-if="trip.driver_trip_summary.driver_route_distance_km">
+                                    {{ formatKm(trip.driver_trip_summary.driver_route_distance_km) }} km ·
+                                </template>
+                                {{ trip.driver_trip_summary.passengers_count }}
+                                {{
+                                    trip.driver_trip_summary.passengers_count === 1
+                                        ? 'passageiro'
+                                        : 'passageiros'
+                                }}
+                            </span>
+                        </div>
+
+                        <div
+                            v-if="trip.driver_trip_summary.passengers?.length"
+                            class="space-y-1 border-t border-accent-deep/15 pt-2"
+                        >
+                            <div
+                                v-for="(passenger, idx) in trip.driver_trip_summary.passengers"
+                                :key="idx"
+                                class="flex items-center justify-between gap-2 text-ink"
+                            >
+                                <span class="min-w-0 truncate font-medium">
+                                    {{ passenger.name }} · {{ formatKm(passenger.shared_distance_km) }} km
+                                </span>
+                                <span class="shrink-0 font-bold">
+                                    {{ formatBrl(passenger.base_contribution_brl) }}
+                                </span>
+                            </div>
+                        </div>
+
+                        <div
+                            class="flex flex-wrap items-center justify-between gap-2 border-t border-accent-deep/15 pt-2"
+                        >
+                            <span class="font-display text-sm font-extrabold text-accent-deep">
+                                Motorista: {{ formatBrl(trip.driver_trip_summary.driver_total_brl) }}
+                            </span>
+                            <span class="font-semibold text-ink-soft">
+                                App: {{ formatBrl(trip.driver_trip_summary.app_total_brl) }}
+                            </span>
+                        </div>
                     </div>
 
                     <!-- Actions -->
@@ -580,7 +740,7 @@ function statusBadgeTone(status) {
                         @click="reviewForm.rating = n"
                         :aria-label="`${n} ${n === 1 ? 'estrela' : 'estrelas'}`"
                         :aria-pressed="reviewForm.rating === n"
-                        class="inline-flex h-12 w-12 touch-manipulation items-center justify-center rounded-2xl border transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                        class="inline-flex h-12 w-12 touch-manipulation items-center justify-center rounded-xl border transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                         :class="
                             n <= reviewForm.rating
                                 ? 'border-warn/30 bg-pastel-butter'

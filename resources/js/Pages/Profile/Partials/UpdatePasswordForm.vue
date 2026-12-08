@@ -50,7 +50,7 @@ const updatePassword = () => {
     <section>
         <header class="flex items-center gap-3.5">
             <div
-                class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-primary/15 bg-pastel-lavender text-primary shadow-sm"
+                class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-pastel-lavender text-primary shadow-sm"
                 aria-hidden="true"
             >
                 <KeyRound class="h-6 w-6" :stroke-width="2" />

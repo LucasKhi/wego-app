@@ -63,6 +63,15 @@ function formatKm(value) {
     });
 }
 
+function formatPercent(value) {
+    const num = Number(value ?? 12);
+    if (Number.isNaN(num)) return '12';
+    return num.toLocaleString('pt-BR', {
+        minimumFractionDigits: Number.isInteger(num) ? 0 : 1,
+        maximumFractionDigits: 2,
+    });
+}
+
 function detourShortLabel(detourKm) {
     const value = Number(detourKm ?? 0);
     return value > 0 ? `≤ ${formatKm(value)} km` : '0 km';
@@ -90,7 +99,7 @@ function detourShortLabel(detourKm) {
                 class="wego-card-calm border-dashed border-primary/30 px-6 py-10 text-center"
             >
                 <div
-                    class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/15 bg-pastel-lavender text-primary shadow-sm"
+                    class="mx-auto flex h-14 w-14 items-center justify-center rounded-xl border border-primary/15 bg-pastel-lavender text-primary shadow-sm"
                     aria-hidden="true"
                 >
                     <Compass class="h-7 w-7" :stroke-width="2" />
@@ -116,7 +125,7 @@ function detourShortLabel(detourKm) {
                             type="button"
                             @click="filterBy(routine.id, radiusKm)"
                             :aria-pressed="selectedRoutineId === routine.id"
-                            class="min-h-[44px] shrink-0 touch-manipulation rounded-2xl border px-3.5 py-2 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                            class="min-h-[44px] shrink-0 touch-manipulation rounded-xl border px-3.5 py-2 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                             :class="
                                 selectedRoutineId === routine.id
                                     ? 'border-primary bg-primary text-white shadow-wego-card'
@@ -167,7 +176,7 @@ function detourShortLabel(detourKm) {
                     class="wego-card-calm px-6 py-10 text-center"
                 >
                     <div
-                        class="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-sky-ink/15 bg-pastel-sky text-sky-ink shadow-sm"
+                        class="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-sky-ink/15 bg-pastel-sky text-sky-ink shadow-sm"
                         aria-hidden="true"
                     >
                         <Compass class="h-6 w-6" :stroke-width="2" />
@@ -246,7 +255,7 @@ function detourShortLabel(detourKm) {
                                         {{ match.candidate_routine.departure_time }}
                                     </span>
                                     <span class="text-[11px] font-semibold text-ink-soft">
-                                        {{ formatKm(match.origin_distance_km) }} km
+                                        {{ formatKm(match.pickup_detour_km ?? match.origin_distance_km) }} km
                                     </span>
                                 </div>
 
@@ -270,35 +279,52 @@ function detourShortLabel(detourKm) {
                             <DayChips :days="match.common_days" :options="dayOptions" compact />
                         </div>
 
-                        <!-- Bottom Strip: Short Pills (Detour, Seats, Cost) + Direct CTA -->
+                        <!-- Bottom Strip: Short Pills (Detour, Seats, Distance, Total) + Direct CTA -->
                         <div class="mt-4 flex flex-wrap items-center justify-between gap-2.5 border-t border-line pt-3.5">
-                            <div class="flex flex-wrap items-center gap-1.5">
-                                <span
-                                    class="inline-flex min-h-[28px] items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold"
-                                    :class="
-                                        Number(match.driver_detour_radius_km ?? 0) > 0
-                                            ? 'border-warn/25 bg-pastel-butter text-amber-900'
-                                            : 'border-line bg-surface text-ink-soft'
-                                    "
-                                    :title="`Raio de desvio do motorista: ${detourShortLabel(match.driver_detour_radius_km)}`"
-                                >
-                                    <Route class="h-3.5 w-3.5 shrink-0" :stroke-width="2" aria-hidden="true" />
-                                    {{ detourShortLabel(match.driver_detour_radius_km) }}
-                                </span>
+                            <div class="min-w-0 space-y-1.5">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span
+                                        class="inline-flex min-h-[28px] items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold"
+                                        :class="
+                                            Number(match.driver_detour_radius_km ?? 0) > 0
+                                                ? 'border-warn/25 bg-pastel-butter text-amber-900'
+                                                : 'border-line bg-surface text-ink-soft'
+                                        "
+                                        :title="`Desvio no trajeto: ${formatKm(match.pickup_detour_km ?? match.origin_distance_km)} km · máx ${detourShortLabel(match.driver_detour_radius_km)}`"
+                                    >
+                                        <Route class="h-3.5 w-3.5 shrink-0" :stroke-width="2" aria-hidden="true" />
+                                        Desvio: {{ formatKm(match.pickup_detour_km ?? match.origin_distance_km) }} km · máx
+                                        {{ detourShortLabel(match.driver_detour_radius_km) }}
+                                    </span>
 
-                                <span
-                                    class="inline-flex min-h-[28px] items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-0.5 text-xs font-bold text-ink"
-                                >
-                                    <Users class="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                                    {{ match.available_seats }}
-                                    {{ match.available_seats === 1 ? 'vaga' : 'vagas' }}
-                                </span>
+                                    <span
+                                        class="inline-flex min-h-[28px] items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-0.5 text-xs font-bold text-ink"
+                                    >
+                                        <Users class="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                                        {{ match.available_seats }}
+                                        {{ match.available_seats === 1 ? 'vaga' : 'vagas' }}
+                                    </span>
 
-                                <span
-                                    class="inline-flex min-h-[28px] items-center rounded-full border border-accent-deep/20 bg-pastel-sage px-2.5 py-0.5 font-display text-xs font-extrabold text-accent-deep"
+                                    <span
+                                        class="inline-flex min-h-[28px] items-center rounded-full border border-accent-deep/20 bg-pastel-sage px-2.5 py-0.5 font-display text-xs font-extrabold text-accent-deep"
+                                    >
+                                        {{
+                                            formatBrl(
+                                                match.cost_split.total_passenger_brl ??
+                                                    match.cost_split.per_person_per_trip_brl,
+                                            )
+                                        }}
+                                    </span>
+                                </div>
+
+                                <p
+                                    v-if="match.cost_split.base_contribution_brl !== undefined"
+                                    class="text-[11px] font-medium text-ink-soft"
                                 >
-                                    {{ formatBrl(match.cost_split.per_person_per_trip_brl) }}
-                                </span>
+                                    {{ formatKm(match.cost_split.shared_distance_km ?? match.cost_split.estimated_road_km) }} km ·
+                                    base {{ formatBrl(match.cost_split.base_contribution_brl) }} + taxa
+                                    {{ formatPercent(match.cost_split.service_fee_percent) }}%
+                                </p>
                             </div>
 
                             <Link

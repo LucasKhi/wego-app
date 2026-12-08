@@ -26,7 +26,7 @@ const isAdmin = computed(() => Boolean(user.value?.is_admin || user.value?.role 
             >
                 <div class="flex min-w-0 items-center gap-3.5">
                     <div
-                        class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-primary/15 bg-pastel-lavender text-primary shadow-sm"
+                        class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-pastel-lavender text-primary shadow-sm"
                         aria-hidden="true"
                     >
                         <Route class="h-6 w-6" :stroke-width="2" />
@@ -42,7 +42,7 @@ const isAdmin = computed(() => Boolean(user.value?.is_admin || user.value?.role 
             >
                 <div class="flex min-w-0 items-center gap-3.5">
                     <div
-                        class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-accent-deep/15 bg-pastel-sage text-accent-deep shadow-sm"
+                        class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-accent-deep/15 bg-pastel-sage text-accent-deep shadow-sm"
                         aria-hidden="true"
                     >
                         <Compass class="h-6 w-6" :stroke-width="2" />
@@ -59,7 +59,7 @@ const isAdmin = computed(() => Boolean(user.value?.is_admin || user.value?.role 
             >
                 <div class="flex min-w-0 items-center gap-3.5">
                     <div
-                        class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-primary/15 bg-white/90 text-primary shadow-sm"
+                        class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-white/90 text-primary shadow-sm"
                         aria-hidden="true"
                     >
                         <ShieldCheck class="h-6 w-6" :stroke-width="2" />

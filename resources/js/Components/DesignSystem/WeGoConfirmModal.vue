@@ -173,13 +173,13 @@ onUnmounted(() => {
                     :aria-labelledby="titleId"
                     :aria-describedby="description ? descriptionId : undefined"
                     tabindex="-1"
-                    class="wego-glass-surface relative z-10 max-h-[90dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-[24px] p-6 text-ink shadow-wego-dock focus:outline-none"
+                    class="wego-glass-surface relative z-10 max-h-[90dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-xl p-6 text-ink shadow-wego-dock focus:outline-none"
                 >
                     <button
                         type="button"
                         :disabled="processing"
                         aria-label="Fechar janela"
-                        class="absolute right-3 top-3 inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-2xl border border-line/80 bg-white/85 text-ink-soft shadow-sm transition hover:bg-pastel-lavender hover:text-primary-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:cursor-not-allowed disabled:opacity-50"
+                        class="absolute right-3 top-3 inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl border border-line/80 bg-white/85 text-ink-soft shadow-sm transition hover:bg-pastel-lavender hover:text-primary-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:cursor-not-allowed disabled:opacity-50"
                         @click="requestClose"
                     >
                         <X class="h-5 w-5" :stroke-width="2" aria-hidden="true" />
@@ -187,7 +187,7 @@ onUnmounted(() => {
 
                     <div class="flex flex-col items-center text-center">
                         <div
-                            class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border shadow-sm"
+                            class="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border shadow-sm"
                             :class="toneConfig.iconTile"
                             aria-hidden="true"
                         >

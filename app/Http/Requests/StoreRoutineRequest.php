@@ -28,10 +28,16 @@ class StoreRoutineRequest extends FormRequest
             return;
         }
 
-        if ($role === RoutineType::DRIVER->value && ! $this->exists('detour_radius_km')) {
-            $this->merge([
-                'detour_radius_km' => (float) config('wego.detour.default_driver_km', 3),
-            ]);
+        if ($role === RoutineType::DRIVER->value) {
+            $merge = [
+                'time_tolerance_minutes' => 0,
+            ];
+
+            if (! $this->exists('detour_radius_km')) {
+                $merge['detour_radius_km'] = (float) config('wego.detour.default_driver_km', 3);
+            }
+
+            $this->merge($merge);
         }
     }
 
@@ -62,7 +68,9 @@ class StoreRoutineRequest extends FormRequest
             'days_of_week' => ['required', 'array', 'min:1', 'max:7'],
             'days_of_week.*' => ['required', 'distinct', Rule::enum(DayOfWeek::class)],
             'departure_time' => ['required', 'date_format:H:i'],
-            'time_tolerance_minutes' => ['required', 'integer', 'min:0', 'max:120'],
+            'time_tolerance_minutes' => $isDriver
+                ? ['nullable', 'integer', 'min:0', 'max:120']
+                : ['required', 'integer', 'min:0', 'max:120'],
             'detour_radius_km' => $isDriver
                 ? ['required', 'numeric', "min:{$minDetour}", "max:{$maxDetour}"]
                 : ['nullable', 'numeric', "min:{$minDetour}", "max:{$maxDetour}"],

@@ -61,7 +61,7 @@
         display: inline-flex;
         min-height: 44px;
         align-items: center;
-        border-radius: 9999px;
+        border-radius: 12px;
         background-color: var(--wego-primary);
         padding: 0.625rem 1.125rem;
         font-size: 0.875rem;

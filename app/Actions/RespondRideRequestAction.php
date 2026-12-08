@@ -144,15 +144,29 @@ class RespondRideRequestAction
             'responded_at' => now(),
         ]);
 
-        RideTrip::query()
+        $upcomingTrips = RideTrip::query()
             ->where('ride_request_id', $rideRequest->id)
             ->whereIn('status', [TripStatus::SCHEDULED->value, TripStatus::CONFIRMED->value])
             ->whereDate('scheduled_date', '>=', today())
-            ->update([
-                'status' => TripStatus::CANCELLED->value,
+            ->lockForUpdate()
+            ->get();
+
+        $now = now();
+        foreach ($upcomingTrips as $trip) {
+            $refundAmount = round(
+                (float) ($trip->total_passenger_brl ?? $rideRequest->total_passenger_brl ?? $rideRequest->estimated_cost_split ?? 0.0),
+                2
+            );
+
+            $trip->update([
+                'status' => TripStatus::CANCELLED,
                 'cancelled_by_user_id' => $actor->id,
-                'cancelled_at' => now(),
+                'cancelled_at' => $now,
+                'refund_amount_brl' => $refundAmount,
+                'refund_status' => 'full_refund',
+                'pricing_adjusted_at' => $now,
             ]);
+        }
 
         return $rideRequest->fresh(['driverRoutine', 'passengerRoutine']);
     }
@@ -188,6 +202,14 @@ class RespondRideRequestAction
                     'driver_confirmed' => false,
                     'passenger_confirmed' => false,
                     'status' => TripStatus::SCHEDULED,
+                    'shared_distance_km' => $rideRequest->shared_distance_km,
+                    'driver_route_distance_km' => $rideRequest->driver_route_distance_km,
+                    'base_contribution_brl' => $rideRequest->base_contribution_brl,
+                    'service_fee_brl' => $rideRequest->service_fee_brl,
+                    'total_passenger_brl' => $rideRequest->total_passenger_brl ?? $rideRequest->estimated_cost_split,
+                    'pricing_snapshot' => $rideRequest->pricing_snapshot,
+                    'refund_amount_brl' => 0.00,
+                    'refund_status' => 'none',
                 ]
             );
         }

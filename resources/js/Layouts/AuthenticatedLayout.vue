@@ -7,6 +7,13 @@ import { Link, usePage } from '@inertiajs/vue3';
 import { Bell, Home, LogOut, MapPin, Shield, ShieldCheck, User } from 'lucide-vue-next';
 import { computed } from 'vue';
 
+defineProps({
+    hideMobileHeader: {
+        type: Boolean,
+        default: false,
+    },
+});
+
 const page = usePage();
 const user = computed(() => page.props.auth?.user ?? null);
 const flashSuccess = computed(() => page.props.flash?.success);
@@ -37,6 +44,7 @@ const desktopNav = computed(() =>
         <!-- Top Bar: Subtle Apple Liquid Glass + Safe Area Top -->
         <header
             class="wego-glass-bar sticky top-0 z-30"
+            :class="{ 'hidden md:block': hideMobileHeader }"
             style="padding-top: env(safe-area-inset-top, 0px);"
         >
             <div
@@ -44,7 +52,7 @@ const desktopNav = computed(() =>
             >
                 <Link
                     :href="route('routines.index')"
-                    class="inline-flex min-h-[44px] items-center rounded-2xl px-1.5 py-1 transition hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                    class="inline-flex min-h-[44px] items-center rounded-xl px-1.5 py-1 transition hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                     aria-label="Ir para Minhas Rotinas"
                 >
                     <WeGoLogo size="sm" />
@@ -57,12 +65,12 @@ const desktopNav = computed(() =>
                         :key="item.key"
                         :href="route(item.routeName)"
                         :aria-current="route().current(item.pattern) ? 'page' : undefined"
-                        class="inline-flex min-h-[44px] touch-manipulation items-center gap-2 rounded-full px-4 py-2 font-body text-sm font-semibold transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                        class="inline-flex min-h-[44px] touch-manipulation items-center gap-2 rounded-xl px-4 py-2 font-body text-sm font-semibold transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                         :class="
                             route().current(item.pattern)
-                                ? 'bg-pastel-lavender text-primary-deep shadow-sm ring-1 ring-primary/15'
+                                ? 'bg-primary-tint text-primary shadow-sm ring-1 ring-primary/15'
                                 : item.adminOnly
-                                  ? 'text-primary hover:bg-pastel-lavender/70 hover:text-primary-deep'
+                                  ? 'text-primary hover:bg-primary-tint/70 hover:text-primary-deep'
                                   : 'text-ink-soft hover:bg-white/75 hover:text-ink'
                         "
                     >
@@ -82,7 +90,7 @@ const desktopNav = computed(() =>
                     <!-- Desktop account pill -->
                     <div
                         v-if="user"
-                        class="hidden min-h-[44px] items-center gap-2 rounded-full border border-line/90 bg-white/85 py-1 pl-3.5 pr-1 shadow-sm md:flex"
+                        class="hidden min-h-[44px] items-center gap-2 rounded-xl border border-line/90 bg-white/85 py-1 pl-3.5 pr-1 shadow-sm md:flex"
                     >
                         <span class="max-w-[120px] truncate text-xs font-semibold text-ink">
                             {{ user.name.split(' ')[0] }}
@@ -104,7 +112,7 @@ const desktopNav = computed(() =>
                             :href="route('logout')"
                             method="post"
                             as="button"
-                            class="inline-flex h-10 w-10 touch-manipulation items-center justify-center rounded-full text-ink-soft transition hover:bg-pastel-rose hover:text-danger focus:outline-none focus-visible:ring-2 focus-visible:ring-danger/50"
+                            class="inline-flex h-10 w-10 touch-manipulation items-center justify-center rounded-xl text-ink-soft transition hover:bg-pastel-rose hover:text-danger focus:outline-none focus-visible:ring-2 focus-visible:ring-danger/50"
                             title="Sair da conta"
                             aria-label="Sair da conta"
                         >
@@ -118,7 +126,7 @@ const desktopNav = computed(() =>
                         :href="route('logout')"
                         method="post"
                         as="button"
-                        class="inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-2xl border border-line/80 bg-white/80 text-ink-soft transition hover:bg-pastel-rose hover:text-danger focus:outline-none focus-visible:ring-2 focus-visible:ring-danger/50 md:hidden"
+                        class="inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl border border-line/80 bg-white/80 text-ink-soft transition hover:bg-pastel-rose hover:text-danger focus:outline-none focus-visible:ring-2 focus-visible:ring-danger/50 md:hidden"
                         title="Sair da conta"
                         aria-label="Sair da conta"
                     >
@@ -139,22 +147,13 @@ const desktopNav = computed(() =>
         <main
             id="conteudo-principal"
             tabindex="-1"
-            class="mx-auto w-full max-w-lg min-w-0 px-4 pb-32 pt-4 focus:outline-none md:max-w-5xl md:px-6 md:pb-14 md:pt-6"
+            class="mx-auto w-full min-w-0 pb-32 focus:outline-none md:max-w-5xl md:pb-14"
+            :class="
+                hideMobileHeader
+                    ? 'max-w-none px-0 pt-0 md:px-6 md:pt-7'
+                    : 'max-w-lg px-4 pt-4 md:px-6 md:pt-6'
+            "
         >
-            <WeGoInfoBanner
-                v-if="flashSuccess"
-                tone="accent"
-                :description="flashSuccess"
-                class="mb-4"
-            />
-
-            <WeGoInfoBanner
-                v-if="flashError"
-                tone="danger"
-                :description="flashError"
-                class="mb-4"
-            />
-
             <slot />
         </main>
 

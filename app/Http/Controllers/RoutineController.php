@@ -80,6 +80,7 @@ class RoutineController extends Controller
         $routine = $user->routines()->create([
             ...$validated,
             'vehicle_id' => $isDriver ? ($validated['vehicle_id'] ?? null) : null,
+            'time_tolerance_minutes' => $isDriver ? 0 : (int) ($validated['time_tolerance_minutes'] ?? 0),
             'detour_radius_km' => $detourRadiusKm,
             'origin_public_lat' => $masked['lat'],
             'origin_public_lng' => $masked['lng'],
@@ -100,10 +101,14 @@ class RoutineController extends Controller
         if ($effectiveRole === RoutineType::PASSENGER->value) {
             $validated['detour_radius_km'] = 0.0;
             $validated['vehicle_id'] = null;
-        } elseif (array_key_exists('detour_radius_km', $validated)) {
-            $validated['detour_radius_km'] = $validated['detour_radius_km'] !== null
-                ? round((float) $validated['detour_radius_km'], 2)
-                : (float) ($routine->detour_radius_km ?? config('wego.detour.default_driver_km', 3));
+        } else {
+            $validated['time_tolerance_minutes'] = 0;
+
+            if (array_key_exists('detour_radius_km', $validated)) {
+                $validated['detour_radius_km'] = $validated['detour_radius_km'] !== null
+                    ? round((float) $validated['detour_radius_km'], 2)
+                    : (float) ($routine->detour_radius_km ?? config('wego.detour.default_driver_km', 3));
+            }
         }
 
         if (isset($validated['origin_lat'], $validated['origin_lng'])) {

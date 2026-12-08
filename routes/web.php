@@ -46,10 +46,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Compatibilidades e solicitações de carona
     Route::get(AppRoutes::MATCHES_INDEX, [MatchController::class, 'index'])
         ->name(AppRoutes::NAME_MATCHES_INDEX);
+    Route::get(AppRoutes::MATCHES_PREVIEW, [MatchController::class, 'preview'])
+        ->name(AppRoutes::NAME_MATCHES_PREVIEW);
     Route::get(AppRoutes::MATCHES_SHOW, [MatchController::class, 'show'])
         ->name(AppRoutes::NAME_MATCHES_SHOW);
     Route::post(AppRoutes::RIDE_REQUESTS_STORE, [MatchController::class, 'storeRequest'])
         ->name(AppRoutes::NAME_RIDE_REQUESTS_STORE);
+    Route::post(AppRoutes::RIDE_REQUESTS_IMMEDIATE, [MatchController::class, 'storeImmediateRequest'])
+        ->name(AppRoutes::NAME_RIDE_REQUESTS_IMMEDIATE);
     Route::post(AppRoutes::RIDE_REQUESTS_RESPOND, [MatchController::class, 'respond'])
         ->name(AppRoutes::NAME_RIDE_REQUESTS_RESPOND);
 
@@ -85,6 +89,8 @@ Route::middleware(['auth', 'verified', 'role:ADMIN'])->group(function () {
         ->name(AppRoutes::NAME_ADMIN_USERS_ROLE);
     Route::patch(AppRoutes::ADMIN_ROUTINES_TOGGLE, [AdminDashboardController::class, 'toggleRoutine'])
         ->name(AppRoutes::NAME_ADMIN_ROUTINES_TOGGLE);
+    Route::patch(AppRoutes::ADMIN_PRICING_UPDATE, [AdminDashboardController::class, 'updatePricing'])
+        ->name(AppRoutes::NAME_ADMIN_PRICING_UPDATE);
 });
 
 require __DIR__.'/auth.php';

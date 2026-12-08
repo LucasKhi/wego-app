@@ -115,11 +115,19 @@ class CreateRideRequestAction
                     ]);
                 }
 
-                // Official cost split is ALWAYS calculated server-side
+                // Official pricing is ALWAYS calculated server-side via RoadRoutingService + CostSplitService
+                $dropoffLabel = $passengerRoutine->destination_label;
+                $dropoffLat = (float) $passengerRoutine->destination_lat;
+                $dropoffLng = (float) $passengerRoutine->destination_lng;
+
                 $costSplit = $this->costSplitService->estimateForPair(
-                    $driverRoutine,
-                    $passengerRoutine,
-                    $selectedDays,
+                    driverRoutine: $driverRoutine,
+                    passengerRoutine: $passengerRoutine,
+                    sharedDays: $selectedDays,
+                    boardingLat: $payload['meeting_lat'],
+                    boardingLng: $payload['meeting_lng'],
+                    dropoffLat: $dropoffLat,
+                    dropoffLng: $dropoffLng,
                 );
 
                 try {
@@ -131,7 +139,20 @@ class CreateRideRequestAction
                         'meeting_point_label' => $payload['meeting_point_label'],
                         'meeting_lat' => $payload['meeting_lat'],
                         'meeting_lng' => $payload['meeting_lng'],
-                        'estimated_cost_split' => $costSplit['per_person_per_trip_brl'],
+                        'dropoff_label' => $dropoffLabel,
+                        'dropoff_lat' => $dropoffLat,
+                        'dropoff_lng' => $dropoffLng,
+                        'shared_distance_km' => $costSplit['shared_distance_km'],
+                        'driver_route_distance_km' => $costSplit['driver_route_distance_km'],
+                        'distance_source' => $costSplit['distance_source'],
+                        'base_rate_per_km_brl' => $costSplit['base_rate_per_km_brl'],
+                        'service_fee_percent' => $costSplit['service_fee_percent'],
+                        'minimum_contribution_brl' => $costSplit['minimum_contribution_brl'],
+                        'base_contribution_brl' => $costSplit['base_contribution_brl'],
+                        'service_fee_brl' => $costSplit['service_fee_brl'],
+                        'total_passenger_brl' => $costSplit['total_passenger_brl'],
+                        'pricing_snapshot' => $costSplit,
+                        'estimated_cost_split' => $costSplit['total_passenger_brl'],
                         'status' => MatchRequestStatus::PENDING,
                     ]);
                 } catch (QueryException $e) {

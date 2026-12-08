@@ -20,6 +20,11 @@ const props = defineProps({
         default: 'md', // sm (40px) | md (48px tactile) | lg (56px)
         validator: (value) => ['sm', 'md', 'lg'].includes(value),
     },
+    shape: {
+        type: String,
+        default: 'rounded', // rounded (rounded-xl) | circle (rounded-full)
+        validator: (value) => ['rounded', 'circle'].includes(value),
+    },
 });
 
 const computedInitials = computed(() => {
@@ -42,12 +47,16 @@ const sizeClasses = {
     md: 'h-12 w-12 text-sm',
     lg: 'h-14 w-14 text-base',
 };
+const shapeClasses = {
+    rounded: 'rounded-xl',
+    circle: 'rounded-full',
+};
 </script>
 
 <template>
     <span
-        class="inline-flex shrink-0 items-center justify-center rounded-2xl border font-display font-extrabold select-none shadow-sm"
-        :class="[toneClasses[tone], sizeClasses[size]]"
+        class="inline-flex shrink-0 items-center justify-center border font-display font-extrabold select-none shadow-sm"
+        :class="[toneClasses[tone], sizeClasses[size], shapeClasses[shape]]"
         :aria-label="name || computedInitials"
     >
         {{ computedInitials }}

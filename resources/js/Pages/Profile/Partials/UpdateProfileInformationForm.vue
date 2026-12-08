@@ -33,7 +33,7 @@ const form = useForm({
     <section>
         <header class="flex items-center gap-3.5">
             <div
-                class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-sky-ink/15 bg-pastel-sky text-sky-ink shadow-sm"
+                class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-sky-ink/15 bg-pastel-sky text-sky-ink shadow-sm"
                 aria-hidden="true"
             >
                 <UserRound class="h-6 w-6" :stroke-width="2" />

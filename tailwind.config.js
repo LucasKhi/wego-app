@@ -93,11 +93,11 @@ export default {
             },
 
             borderRadius: {
-                'wego-input': '14px',
-                'wego-btn': '14px',
-                'wego-card': '18px',
-                'wego-showcase': '24px',
-                'wego-dock': '32px',
+                'wego-input': '12px',
+                'wego-btn': '12px',
+                'wego-card': '12px',
+                'wego-showcase': '14px',
+                'wego-dock': '16px',
             },
 
             boxShadow: {

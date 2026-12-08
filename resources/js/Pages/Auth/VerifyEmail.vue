@@ -230,7 +230,7 @@ const resendCode = () => {
 
         <header class="mb-6 flex flex-col items-center text-center">
             <div
-                class="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-primary/15 bg-pastel-lavender text-primary shadow-sm"
+                class="mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-primary/15 bg-pastel-lavender text-primary shadow-sm"
                 aria-hidden="true"
             >
                 <MailCheck class="h-6 w-6" :stroke-width="2" />
@@ -264,7 +264,7 @@ const resendCode = () => {
 
             <button
                 type="button"
-                class="inline-flex min-h-[36px] shrink-0 touch-manipulation items-center rounded-xl border border-warn/30 bg-white px-3 text-xs font-semibold text-amber-900 transition hover:bg-amber-900 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-warn/50"
+                class="inline-flex min-h-[36px] shrink-0 touch-manipulation items-center rounded-lg border border-warn/30 bg-white px-3 text-xs font-semibold text-amber-900 transition hover:bg-amber-900 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-warn/50"
                 @click="fillDevCode"
             >
                 Preencher

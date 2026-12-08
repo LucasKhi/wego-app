@@ -66,7 +66,7 @@ const highlights = [
             >
                 <Link
                     :href="route('welcome')"
-                    class="inline-flex min-h-[44px] shrink-0 items-center rounded-2xl px-1.5 transition hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+                    class="inline-flex min-h-[44px] shrink-0 items-center rounded-xl px-1.5 transition hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
                     aria-label="Página inicial do WeGo"
                 >
                     <WeGoLogo size="sm" />
@@ -180,7 +180,7 @@ const highlights = [
 
                         <!-- BlaBlaCar-Style Clean Route Preview Card -->
                         <div class="min-w-0 lg:col-span-5">
-                            <div class="wego-glass-surface rounded-wego-showcase p-5 sm:p-6">
+                            <div class="wego-glass-surface rounded-xl p-5 sm:p-6">
                                 <div class="flex items-center justify-between gap-3">
                                     <span class="font-display text-2xl font-extrabold text-ink">
                                         07:15
@@ -240,7 +240,7 @@ const highlights = [
                         class="wego-card-calm wego-interactive-lift flex min-w-0 items-start gap-3.5 p-5"
                     >
                         <div
-                            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border shadow-sm"
+                            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border shadow-sm"
                             :class="item.tileClasses"
                             aria-hidden="true"
                         >

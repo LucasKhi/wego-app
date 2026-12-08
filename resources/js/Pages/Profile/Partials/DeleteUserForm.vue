@@ -41,7 +41,7 @@ const closeModal = () => {
     <section class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div class="flex items-center gap-3.5">
             <div
-                class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-danger/20 bg-pastel-rose text-danger shadow-sm"
+                class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-danger/20 bg-pastel-rose text-danger shadow-sm"
                 aria-hidden="true"
             >
                 <AlertTriangle class="h-6 w-6" :stroke-width="2" />

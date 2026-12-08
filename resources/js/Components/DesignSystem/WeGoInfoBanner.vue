@@ -72,7 +72,7 @@ const styles = computed(() => {
         :class="styles.wrap"
     >
         <div
-            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border shadow-sm"
+            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border shadow-sm"
             :class="styles.iconTile"
             aria-hidden="true"
         >

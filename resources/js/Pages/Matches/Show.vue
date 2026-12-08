@@ -55,6 +55,9 @@ const form = useForm({
     meeting_lng: props.evaluation.suggested_meeting_point.lng,
 });
 
+const isViewerDriver = computed(() => props.sourceRoutine.role_in_routine === 'driver');
+const costSplit = computed(() => props.evaluation.cost_split ?? {});
+
 const driverDetourRadiusKm = computed(() => {
     if (
         props.evaluation.driver_detour_radius_km !== undefined &&
@@ -108,6 +111,24 @@ function formatKm(value) {
         maximumFractionDigits: 1,
     });
 }
+
+function formatRatePerKm(value) {
+    const num = Number(value ?? 0);
+    if (Number.isNaN(num)) return '0,000000';
+    return num.toLocaleString('pt-BR', {
+        minimumFractionDigits: 6,
+        maximumFractionDigits: 6,
+    });
+}
+
+function formatPercent(value) {
+    const num = Number(value ?? 12);
+    if (Number.isNaN(num)) return '12';
+    return num.toLocaleString('pt-BR', {
+        minimumFractionDigits: Number.isInteger(num) ? 0 : 1,
+        maximumFractionDigits: 2,
+    });
+}
 </script>
 
 <template>
@@ -119,7 +140,7 @@ function formatKm(value) {
                 <Link
                     :href="route('matches.index', { routine_id: sourceRoutine.id })"
                     aria-label="Voltar para Caronas compatíveis"
-                    class="wego-glass-pill inline-flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center rounded-2xl text-ink transition hover:border-primary/40 hover:text-primary-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+                    class="wego-glass-pill inline-flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center rounded-xl text-ink transition hover:border-primary/40 hover:text-primary-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
                 >
                     <ArrowLeft class="h-5 w-5" :stroke-width="2" aria-hidden="true" />
                 </Link>
@@ -247,10 +268,12 @@ function formatKm(value) {
                     class="flex min-w-0 flex-col items-center justify-center rounded-wego-card border border-warn/25 bg-pastel-butter/75 p-3.5 text-center shadow-wego-card"
                 >
                     <Route class="h-5 w-5 text-warn" :stroke-width="2" aria-hidden="true" />
-                    <span class="mt-1.5 font-display text-base font-extrabold text-ink">
-                        {{ driverDetourRadiusKm > 0 ? `≤ ${formatKm(driverDetourRadiusKm)} km` : '0 km' }}
+                    <span class="mt-1.5 font-display text-sm font-extrabold text-ink sm:text-base">
+                        {{ formatKm(evaluation.pickup_detour_km ?? evaluation.origin_distance_km) }} km
                     </span>
-                    <span class="text-xs font-semibold text-amber-900">Desvio</span>
+                    <span class="text-[11px] font-semibold text-amber-900">
+                        {{ driverDetourRadiusKm > 0 ? `Desvio (máx ${formatKm(driverDetourRadiusKm)} km)` : 'Trajeto fixo' }}
+                    </span>
                 </div>
 
                 <div
@@ -270,9 +293,102 @@ function formatKm(value) {
                 >
                     <Wallet class="h-5 w-5 text-accent-deep" :stroke-width="2" aria-hidden="true" />
                     <span class="mt-1.5 font-display text-base font-extrabold text-accent-deep">
-                        {{ formatBrl(evaluation.cost_split.per_person_per_trip_brl) }}
+                        {{
+                            formatBrl(
+                                isViewerDriver
+                                    ? (costSplit.driver_receives_brl ??
+                                          costSplit.base_contribution_brl ??
+                                          costSplit.per_person_per_trip_brl)
+                                    : (costSplit.total_passenger_brl ??
+                                          costSplit.per_person_per_trip_brl),
+                            )
+                        }}
                     </span>
-                    <span class="text-xs font-semibold text-ink-soft">Rateio</span>
+                    <span class="text-xs font-semibold text-ink-soft">
+                        {{ isViewerDriver ? 'Você recebe' : 'Total' }}
+                    </span>
+                </div>
+            </section>
+
+            <!-- Transparent Pricing Breakdown (Passenger & Driver Views) -->
+            <section
+                v-if="costSplit.base_contribution_brl !== undefined"
+                class="wego-card-calm space-y-2.5 rounded-xl p-4 sm:p-5"
+            >
+                <div class="flex items-center justify-between gap-2">
+                    <h2 class="font-display text-sm font-extrabold text-ink">
+                        {{ isViewerDriver ? 'Resumo financeiro (motorista)' : 'Detalhamento do valor' }}
+                    </h2>
+                    <span
+                        v-if="!isViewerDriver && costSplit.minimum_applied"
+                        class="rounded-lg bg-pastel-butter px-2 py-0.5 text-[11px] font-bold text-warn"
+                    >
+                        Mínimo aplicado
+                    </span>
+                </div>
+
+                <!-- Passenger Breakdown -->
+                <div v-if="!isViewerDriver" class="space-y-2 text-xs">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-ink-soft">Distância individual</span>
+                        <span class="font-bold text-ink">
+                            {{ formatKm(costSplit.shared_distance_km ?? costSplit.estimated_road_km) }} km
+                        </span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-ink-soft">Tarifa por km</span>
+                        <span class="font-semibold text-ink">
+                            R$ {{ formatRatePerKm(costSplit.base_rate_per_km_formatted ?? costSplit.base_rate_per_km_brl) }}/km
+                        </span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-ink-soft">Contribuição-base (motorista)</span>
+                        <span class="font-bold text-ink">
+                            {{ formatBrl(costSplit.base_contribution_brl) }}
+                        </span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-ink-soft">
+                            Taxa de serviço do app ({{ formatPercent(costSplit.service_fee_percent) }}%)
+                        </span>
+                        <span class="font-bold text-ink">
+                            {{ formatBrl(costSplit.service_fee_brl) }}
+                        </span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2 border-t border-line pt-2.5 text-sm">
+                        <span class="font-display font-extrabold text-ink">Total a pagar</span>
+                        <span class="font-display text-base font-extrabold text-accent-deep">
+                            {{ formatBrl(costSplit.total_passenger_brl ?? costSplit.per_person_per_trip_brl) }}
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Driver Breakdown -->
+                <div v-else class="space-y-2 text-xs">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-ink-soft">Distância total da viagem</span>
+                        <span class="font-bold text-ink">
+                            {{ formatKm(costSplit.driver_route_distance_km ?? costSplit.shared_distance_km) }} km
+                        </span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-ink-soft">Trecho compartilhado</span>
+                        <span class="font-bold text-ink">
+                            {{ formatKm(costSplit.shared_distance_km ?? costSplit.estimated_road_km) }} km
+                        </span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-ink-soft">Taxa adicional do app ({{ formatPercent(costSplit.service_fee_percent) }}%)</span>
+                        <span class="font-semibold text-ink">
+                            {{ formatBrl(costSplit.app_receives_brl ?? costSplit.service_fee_brl) }}
+                        </span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2 border-t border-line pt-2.5 text-sm">
+                        <span class="font-display font-extrabold text-ink">Você recebe (100% integral)</span>
+                        <span class="font-display text-base font-extrabold text-accent-deep">
+                            {{ formatBrl(costSplit.driver_receives_brl ?? costSplit.base_contribution_brl) }}
+                        </span>
+                    </div>
                 </div>
             </section>
 

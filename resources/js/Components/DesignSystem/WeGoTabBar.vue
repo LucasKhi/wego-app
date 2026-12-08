@@ -73,12 +73,12 @@ function isItemActive(item, activeTab) {
                 :href="item.routeName && typeof route === 'function' ? route(item.routeName) : undefined"
                 :type="item.routeName && typeof route === 'function' ? undefined : 'button'"
                 :aria-current="isItemActive(item, activeTab) ? 'page' : undefined"
-                class="flex min-h-[54px] min-w-0 touch-manipulation flex-col items-center justify-center gap-1 rounded-[24px] px-1.5 py-1.5 text-[11px] font-semibold transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                class="flex min-h-[54px] min-w-0 touch-manipulation flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-1.5 text-[11px] font-semibold transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                 :class="
                     isItemActive(item, activeTab)
-                        ? 'bg-pastel-lavender/95 text-primary-deep shadow-sm ring-1 ring-primary/15'
+                        ? 'bg-primary-tint text-primary shadow-sm ring-1 ring-primary/15'
                         : item.adminOnly
-                          ? 'text-primary hover:bg-pastel-lavender/60'
+                          ? 'text-primary hover:bg-primary-tint/70'
                           : 'text-ink-soft hover:bg-white/60 hover:text-ink'
                 "
             >

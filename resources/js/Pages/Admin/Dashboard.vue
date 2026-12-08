@@ -5,15 +5,17 @@ import WeGoBadgeStatus from '@/Components/DesignSystem/WeGoBadgeStatus.vue';
 import WeGoButton from '@/Components/DesignSystem/WeGoButton.vue';
 import WeGoConfirmModal from '@/Components/DesignSystem/WeGoConfirmModal.vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import { Head, router, usePage } from '@inertiajs/vue3';
+import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import {
     Activity,
     AlertTriangle,
     ArrowRight,
+    Calculator,
     Calendar,
     Car,
     CheckCircle2,
     Clock,
+    Info,
     PauseCircle,
     PlayCircle,
     RefreshCw,
@@ -22,6 +24,7 @@ import {
     Shield,
     ShieldAlert,
     ShieldCheck,
+    SlidersHorizontal,
     Star,
     UserRound,
     Users,
@@ -62,6 +65,19 @@ const props = defineProps({
         type: Array,
         default: () => [],
     },
+    pricingSetting: {
+        type: Object,
+        default: () => ({
+            id: null,
+            bus_fare_brl: 5.1,
+            reference_distance_km: 7.0,
+            base_rate_per_km_brl: 0.728571,
+            base_rate_per_km_formatted: '0.728571',
+            service_fee_percent: 12.0,
+            minimum_contribution_brl: 2.5,
+            updated_at: null,
+        }),
+    },
 });
 
 const page = usePage();
@@ -86,6 +102,79 @@ const updatingUserId = ref(null);
 const pendingUser = ref(null);
 const togglingRoutineId = ref(null);
 const isFiltering = ref(false);
+
+const pricingForm = useForm({
+    bus_fare_brl: props.pricingSetting?.bus_fare_brl ?? 5.1,
+    reference_distance_km: props.pricingSetting?.reference_distance_km ?? 7.0,
+    service_fee_percent: props.pricingSetting?.service_fee_percent ?? 12.0,
+    minimum_contribution_brl: props.pricingSetting?.minimum_contribution_brl ?? 2.5,
+});
+
+watch(
+    () => props.pricingSetting,
+    (next) => {
+        if (!next) return;
+        pricingForm.bus_fare_brl = next.bus_fare_brl ?? 5.1;
+        pricingForm.reference_distance_km = next.reference_distance_km ?? 7.0;
+        pricingForm.service_fee_percent = next.service_fee_percent ?? 12.0;
+        pricingForm.minimum_contribution_brl = next.minimum_contribution_brl ?? 2.5;
+    },
+    { deep: true },
+);
+
+function parseDecimalInput(raw, fallback = 0) {
+    if (typeof raw === 'number') {
+        return Number.isFinite(raw) ? raw : fallback;
+    }
+    const normalized = String(raw ?? '')
+        .trim()
+        .replace(',', '.');
+    const parsed = Number(normalized);
+    return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function roundCents(value) {
+    return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
+const livePricingPreview = computed(() => {
+    const busFare = Math.max(0, parseDecimalInput(pricingForm.bus_fare_brl, 0));
+    const refKm = Math.max(0.001, parseDecimalInput(pricingForm.reference_distance_km, 7));
+    const feePercent = Math.max(0, parseDecimalInput(pricingForm.service_fee_percent, 0));
+    const minContribution = Math.max(0, parseDecimalInput(pricingForm.minimum_contribution_brl, 0));
+
+    const rawBaseRate = busFare / refKm;
+    const baseRateSixDecimals = rawBaseRate.toFixed(6).replace('.', ',');
+
+    const simulate = (distanceKm) => {
+        const rawContribution = distanceKm * rawBaseRate;
+        const minimumApplied = rawContribution < minContribution;
+        const baseContribution = roundCents(minimumApplied ? minContribution : rawContribution);
+        const serviceFee = roundCents(baseContribution * (feePercent / 100));
+        const totalPassenger = roundCents(baseContribution + serviceFee);
+
+        return {
+            distanceKm,
+            minimumApplied,
+            baseContribution,
+            serviceFee,
+            totalPassenger,
+        };
+    };
+
+    return {
+        feePercent,
+        baseRateFormatted: `R$ ${baseRateSixDecimals}/km`,
+        shortRide: simulate(2),
+        standardRide: simulate(10),
+    };
+});
+
+function submitPricing() {
+    pricingForm.patch(route('admin.pricing.update'), {
+        preserveScroll: true,
+    });
+}
 
 const pendingRoleAction = computed(() => {
     const user = pendingUser.value;
@@ -131,6 +220,12 @@ const tabs = computed(() => [
         label: 'Caronas',
         count: props.routines.length,
         icon: Car,
+    },
+    {
+        id: 'pricing',
+        label: 'Precificação',
+        count: null,
+        icon: SlidersHorizontal,
     },
 ]);
 
@@ -310,7 +405,7 @@ function isLastAdmin(user) {
             <header class="flex items-center justify-between gap-3">
                 <div class="flex min-w-0 items-center gap-3">
                     <span
-                        class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-primary/15 bg-pastel-lavender text-primary-deep shadow-sm"
+                        class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-pastel-lavender text-primary-deep shadow-sm"
                         aria-hidden="true"
                     >
                         <ShieldCheck class="h-6 w-6" :stroke-width="2" />
@@ -343,7 +438,7 @@ function isLastAdmin(user) {
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <article class="wego-card-calm flex min-w-0 items-center gap-3.5 p-4">
                     <span
-                        class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-primary/15 bg-pastel-lavender text-primary-deep"
+                        class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-pastel-lavender text-primary-deep"
                         aria-hidden="true"
                     >
                         <Users class="h-6 w-6" :stroke-width="2" />
@@ -361,7 +456,7 @@ function isLastAdmin(user) {
 
                 <article class="wego-card-calm flex min-w-0 items-center gap-3.5 p-4">
                     <span
-                        class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-sky-ink/15 bg-pastel-sky text-sky-ink"
+                        class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-sky-ink/15 bg-pastel-sky text-sky-ink"
                         aria-hidden="true"
                     >
                         <Car class="h-6 w-6" :stroke-width="2" />
@@ -379,7 +474,7 @@ function isLastAdmin(user) {
 
                 <article class="wego-card-calm flex min-w-0 items-center gap-3.5 p-4">
                     <span
-                        class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-accent-deep/15 bg-pastel-sage text-accent-deep"
+                        class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-accent-deep/15 bg-pastel-sage text-accent-deep"
                         aria-hidden="true"
                     >
                         <CheckCircle2 class="h-6 w-6" :stroke-width="2" />
@@ -397,7 +492,7 @@ function isLastAdmin(user) {
 
                 <article class="wego-card-calm flex min-w-0 items-center gap-3.5 p-4">
                     <span
-                        class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border"
+                        class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border"
                         :class="
                             metrics.total_incidents > 0
                                 ? 'border-warn/25 bg-pastel-butter text-amber-900'
@@ -424,13 +519,13 @@ function isLastAdmin(user) {
                 </article>
             </div>
 
-            <!-- Segmented Tabs limpas: Resumo | Usuários | Caronas -->
+            <!-- Segmented Tabs limpas: Resumo | Usuários | Caronas | Precificação -->
             <div
                 class="wego-glass-surface rounded-wego-card p-1.5"
                 role="tablist"
                 aria-label="Seções do painel administrativo"
             >
-                <div class="grid grid-cols-3 gap-1">
+                <div class="grid grid-cols-2 gap-1 sm:grid-cols-4">
                     <button
                         v-for="(tab, index) in tabs"
                         :id="`tab-${tab.id}`"
@@ -440,7 +535,7 @@ function isLastAdmin(user) {
                         :aria-selected="activeTab === tab.id"
                         :aria-controls="`panel-${tab.id}`"
                         :tabindex="activeTab === tab.id ? 0 : -1"
-                        class="inline-flex min-h-[48px] touch-manipulation items-center justify-center gap-1.5 rounded-wego-input px-2.5 py-2 font-body text-xs font-semibold transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas sm:gap-2 sm:px-4 sm:text-sm"
+                        class="inline-flex min-h-[48px] touch-manipulation items-center justify-center gap-1.5 rounded-wego-input px-2.5 py-2 font-body text-xs font-semibold transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas sm:gap-2 sm:px-3.5 sm:text-sm"
                         :class="
                             activeTab === tab.id
                                 ? 'bg-primary text-white shadow-wego-card'
@@ -457,6 +552,7 @@ function isLastAdmin(user) {
                         />
                         <span class="truncate">{{ tab.label }}</span>
                         <span
+                            v-if="tab.count !== null"
                             class="rounded-full px-2 py-0.5 text-[11px] font-bold"
                             :class="
                                 activeTab === tab.id
@@ -665,7 +761,7 @@ function isLastAdmin(user) {
                                 :key="option.value"
                                 type="button"
                                 :aria-pressed="roleFilter === option.value"
-                                class="inline-flex min-h-[44px] touch-manipulation items-center justify-center rounded-full px-4 py-2 font-body text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+                                class="inline-flex min-h-[44px] touch-manipulation items-center justify-center rounded-xl px-4 py-2 font-body text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
                                 :class="
                                     roleFilter === option.value
                                         ? 'bg-primary text-white shadow-wego-card'
@@ -904,7 +1000,7 @@ function isLastAdmin(user) {
 
             <!-- ABA 3: CARONAS -->
             <div
-                v-else
+                v-else-if="activeTab === 'routines'"
                 id="panel-routines"
                 role="tabpanel"
                 aria-labelledby="tab-routines"
@@ -922,7 +1018,7 @@ function isLastAdmin(user) {
                             :key="statusOption.value"
                             type="button"
                             :aria-pressed="routineStatusFilter === statusOption.value"
-                            class="inline-flex min-h-[44px] touch-manipulation items-center justify-center rounded-full px-4 py-2 font-body text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+                            class="inline-flex min-h-[44px] touch-manipulation items-center justify-center rounded-xl px-4 py-2 font-body text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
                             :class="
                                 routineStatusFilter === statusOption.value
                                     ? 'bg-primary text-white shadow-wego-card'
@@ -958,7 +1054,7 @@ function isLastAdmin(user) {
                         >
                             <div class="flex min-w-0 items-start gap-3">
                                 <span
-                                    class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border"
+                                    class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border"
                                     :class="
                                         routine.role_in_routine === 'driver'
                                             ? 'border-primary/15 bg-pastel-lavender text-primary-deep'
@@ -1233,6 +1329,274 @@ function isLastAdmin(user) {
                         </div>
                     </div>
                 </template>
+            </div>
+
+            <!-- ABA 4: PRECIFICAÇÃO -->
+            <div
+                v-else
+                id="panel-pricing"
+                role="tabpanel"
+                aria-labelledby="tab-pricing"
+                class="grid grid-cols-1 gap-4 lg:grid-cols-12"
+            >
+                <!-- Formulário de Parâmetros -->
+                <form
+                    class="wego-card-calm space-y-5 p-4 sm:p-6 lg:col-span-7"
+                    @submit.prevent="submitPricing"
+                >
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="flex min-w-0 items-center gap-3">
+                            <span
+                                class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-pastel-lavender text-primary-deep"
+                                aria-hidden="true"
+                            >
+                                <SlidersHorizontal class="h-6 w-6" :stroke-width="2" />
+                            </span>
+                            <div class="min-w-0">
+                                <h2 class="wego-title">Parâmetros de precificação</h2>
+                                <p
+                                    v-if="pricingSetting?.updated_at"
+                                    class="text-xs text-ink-soft"
+                                >
+                                    Atualizado em {{ formatDateBr(pricingSetting.updated_at) }}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <!-- Tarifa de ônibus de referência -->
+                        <div class="min-w-0">
+                            <label
+                                for="pricing-bus-fare"
+                                class="mb-1.5 block font-body text-xs font-semibold text-ink"
+                            >
+                                Tarifa de ônibus de referência (R$)
+                            </label>
+                            <input
+                                id="pricing-bus-fare"
+                                v-model="pricingForm.bus_fare_brl"
+                                type="number"
+                                step="0.01"
+                                min="0.5"
+                                max="100"
+                                inputmode="decimal"
+                                required
+                                class="min-h-[48px] w-full rounded-xl border border-line bg-white/95 px-3.5 py-2.5 font-body text-base text-ink transition focus:border-primary focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/25"
+                                :class="{
+                                    'border-danger focus:border-danger focus:ring-danger/25':
+                                        pricingForm.errors.bus_fare_brl,
+                                }"
+                            />
+                            <p
+                                v-if="pricingForm.errors.bus_fare_brl"
+                                class="mt-1 text-xs font-medium text-danger"
+                            >
+                                {{ pricingForm.errors.bus_fare_brl }}
+                            </p>
+                        </div>
+
+                        <!-- Distância de referência -->
+                        <div class="min-w-0">
+                            <label
+                                for="pricing-reference-km"
+                                class="mb-1.5 block font-body text-xs font-semibold text-ink"
+                            >
+                                Distância de referência (km)
+                            </label>
+                            <input
+                                id="pricing-reference-km"
+                                v-model="pricingForm.reference_distance_km"
+                                type="number"
+                                step="0.1"
+                                min="0.5"
+                                max="200"
+                                inputmode="decimal"
+                                required
+                                class="min-h-[48px] w-full rounded-xl border border-line bg-white/95 px-3.5 py-2.5 font-body text-base text-ink transition focus:border-primary focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/25"
+                                :class="{
+                                    'border-danger focus:border-danger focus:ring-danger/25':
+                                        pricingForm.errors.reference_distance_km,
+                                }"
+                            />
+                            <p
+                                v-if="pricingForm.errors.reference_distance_km"
+                                class="mt-1 text-xs font-medium text-danger"
+                            >
+                                {{ pricingForm.errors.reference_distance_km }}
+                            </p>
+                        </div>
+
+                        <!-- Taxa de serviço do app -->
+                        <div class="min-w-0">
+                            <label
+                                for="pricing-service-fee"
+                                class="mb-1.5 block font-body text-xs font-semibold text-ink"
+                            >
+                                Taxa de serviço do app (%)
+                            </label>
+                            <input
+                                id="pricing-service-fee"
+                                v-model="pricingForm.service_fee_percent"
+                                type="number"
+                                step="0.1"
+                                min="0"
+                                max="50"
+                                inputmode="decimal"
+                                required
+                                class="min-h-[48px] w-full rounded-xl border border-line bg-white/95 px-3.5 py-2.5 font-body text-base text-ink transition focus:border-primary focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/25"
+                                :class="{
+                                    'border-danger focus:border-danger focus:ring-danger/25':
+                                        pricingForm.errors.service_fee_percent,
+                                }"
+                            />
+                            <p
+                                v-if="pricingForm.errors.service_fee_percent"
+                                class="mt-1 text-xs font-medium text-danger"
+                            >
+                                {{ pricingForm.errors.service_fee_percent }}
+                            </p>
+                        </div>
+
+                        <!-- Contribuição mínima -->
+                        <div class="min-w-0">
+                            <label
+                                for="pricing-minimum-contribution"
+                                class="mb-1.5 block font-body text-xs font-semibold text-ink"
+                            >
+                                Contribuição mínima (R$)
+                            </label>
+                            <input
+                                id="pricing-minimum-contribution"
+                                v-model="pricingForm.minimum_contribution_brl"
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                max="100"
+                                inputmode="decimal"
+                                required
+                                class="min-h-[48px] w-full rounded-xl border border-line bg-white/95 px-3.5 py-2.5 font-body text-base text-ink transition focus:border-primary focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/25"
+                                :class="{
+                                    'border-danger focus:border-danger focus:ring-danger/25':
+                                        pricingForm.errors.minimum_contribution_brl,
+                                }"
+                            />
+                            <p
+                                v-if="pricingForm.errors.minimum_contribution_brl"
+                                class="mt-1 text-xs font-medium text-danger"
+                            >
+                                {{ pricingForm.errors.minimum_contribution_brl }}
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Aviso conciso sobre impacto em novas simulações/viagens -->
+                    <div
+                        class="flex items-start gap-2.5 rounded-xl border border-sky-ink/15 bg-pastel-sky/75 px-3.5 py-3 text-xs text-sky-ink"
+                    >
+                        <Info class="mt-0.5 h-4 w-4 shrink-0" :stroke-width="2" aria-hidden="true" />
+                        <p class="font-medium leading-relaxed">
+                            Alterações valem apenas para novas simulações e viagens. Viagens já
+                            agendadas mantêm o valor congelado no momento da aceitação.
+                        </p>
+                    </div>
+
+                    <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">
+                        <WeGoButton
+                            type="submit"
+                            variant="primary"
+                            size="md"
+                            :loading="pricingForm.processing"
+                            :disabled="pricingForm.processing"
+                            class="w-full sm:w-auto"
+                        >
+                            Salvar parâmetros
+                        </WeGoButton>
+                    </div>
+                </form>
+
+                <!-- Preview em Tempo Real + Simulação Instantânea -->
+                <aside class="wego-card-calm space-y-4 p-4 sm:p-6 lg:col-span-5">
+                    <div class="flex items-center gap-3">
+                        <span
+                            class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-accent-deep/15 bg-pastel-sage text-accent-deep"
+                            aria-hidden="true"
+                        >
+                            <Calculator class="h-6 w-6" :stroke-width="2" />
+                        </span>
+                        <div class="min-w-0">
+                            <h2 class="wego-title">Simulação instantânea</h2>
+                            <p class="text-xs text-ink-soft">Cálculo atualizado em tempo real</p>
+                        </div>
+                    </div>
+
+                    <!-- Tarifa-base por km calculada -->
+                    <div class="rounded-xl border border-primary/15 bg-pastel-lavender/75 p-4">
+                        <span class="block text-xs font-semibold text-primary-deep">
+                            Tarifa-base calculada por km
+                        </span>
+                        <p class="mt-1 font-display text-2xl font-extrabold text-primary-deep">
+                            {{ livePricingPreview.baseRateFormatted }}
+                        </p>
+                    </div>
+
+                    <!-- Simulações: 2 km (mínimo) e 10 km (padrão) -->
+                    <div class="space-y-3">
+                        <article
+                            v-for="sim in [
+                                {
+                                    key: 'short',
+                                    title: 'Trecho curto (2 km)',
+                                    data: livePricingPreview.shortRide,
+                                },
+                                {
+                                    key: 'standard',
+                                    title: 'Trecho padrão (10 km)',
+                                    data: livePricingPreview.standardRide,
+                                },
+                            ]"
+                            :key="sim.key"
+                            class="rounded-xl border border-line bg-surface/80 p-3.5"
+                        >
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <h3 class="font-display text-sm font-extrabold text-ink">
+                                    {{ sim.title }}
+                                </h3>
+                                <span
+                                    v-if="sim.data.minimumApplied"
+                                    class="rounded-full border border-warn/25 bg-pastel-butter px-2.5 py-0.5 text-[11px] font-bold text-amber-900"
+                                >
+                                    Mínimo aplicado
+                                </span>
+                            </div>
+
+                            <dl class="mt-3 space-y-1.5 text-xs">
+                                <div class="flex items-center justify-between gap-2">
+                                    <dt class="text-ink-soft">Contribuição-base (motorista)</dt>
+                                    <dd class="font-semibold text-ink">
+                                        {{ formatBrl(sim.data.baseContribution) }}
+                                    </dd>
+                                </div>
+                                <div class="flex items-center justify-between gap-2">
+                                    <dt class="text-ink-soft">
+                                        Taxa do app ({{ livePricingPreview.feePercent }}%)
+                                    </dt>
+                                    <dd class="font-semibold text-ink">
+                                        {{ formatBrl(sim.data.serviceFee) }}
+                                    </dd>
+                                </div>
+                                <div
+                                    class="flex items-center justify-between gap-2 border-t border-line pt-2 text-sm"
+                                >
+                                    <dt class="font-bold text-ink">Total do passageiro</dt>
+                                    <dd class="font-display font-extrabold text-primary-deep">
+                                        {{ formatBrl(sim.data.totalPassenger) }}
+                                    </dd>
+                                </div>
+                            </dl>
+                        </article>
+                    </div>
+                </aside>
             </div>
         </section>
 

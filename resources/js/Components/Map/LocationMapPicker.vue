@@ -603,7 +603,7 @@ onBeforeUnmount(() => {
                 :disabled="locating"
                 aria-label="Usar minha localização"
                 title="Usar minha localização"
-                class="wego-glass-pill inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-2xl text-primary transition hover:border-primary/40 hover:text-primary-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:opacity-70"
+                class="wego-glass-pill inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl text-primary transition hover:border-primary/40 hover:text-primary-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:opacity-70"
             >
                 <Loader2
                     v-if="locating"
@@ -619,7 +619,7 @@ onBeforeUnmount(() => {
                 @click="recenterMap"
                 aria-label="Centralizar mapa"
                 title="Centralizar mapa"
-                class="wego-glass-pill inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-2xl text-ink transition hover:border-primary/40 hover:text-primary-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                class="wego-glass-pill inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl text-ink transition hover:border-primary/40 hover:text-primary-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
             >
                 <Crosshair class="h-5 w-5" :stroke-width="2" aria-hidden="true" />
             </button>

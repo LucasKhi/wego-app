@@ -41,4 +41,17 @@ return [
         'max_km' => 50.0,
         'default_driver_km' => 3.0,
     ],
+
+    'pricing' => [
+        'bus_fare_brl' => 5.10,
+        'reference_distance_km' => 7.0,
+        'service_fee_percent' => 12.0,
+        'minimum_contribution_brl' => 2.50,
+    ],
+
+    'routing' => [
+        'osrm_base_url' => env('WEGO_OSRM_URL', 'https://router.project-osrm.org'),
+        'timeout_seconds' => 4,
+        'fallback_road_factor' => 1.25,
+    ],
 ];

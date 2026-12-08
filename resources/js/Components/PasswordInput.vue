@@ -100,7 +100,7 @@ defineExpose({
             :aria-label="visible ? 'Ocultar senha' : 'Mostrar senha'"
             :aria-pressed="visible"
             :title="visible ? 'Ocultar senha' : 'Mostrar senha'"
-            class="absolute inset-y-0 right-1 my-auto flex min-h-[44px] min-w-[44px] touch-manipulation items-center justify-center rounded-xl text-ink-soft transition-colors duration-150 hover:bg-pastel-lavender hover:text-primary-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
+            class="absolute inset-y-0 right-1 my-auto flex min-h-[44px] min-w-[44px] touch-manipulation items-center justify-center rounded-lg text-ink-soft transition-colors duration-150 hover:bg-pastel-lavender hover:text-primary-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
             @click="toggleVisibility"
         >
             <EyeOff v-if="visible" class="h-5 w-5" :stroke-width="2" aria-hidden="true" />

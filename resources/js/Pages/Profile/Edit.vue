@@ -119,7 +119,7 @@ const isEmailVerified = computed(() =>
             >
                 <div class="flex min-w-0 items-center gap-3.5">
                     <div
-                        class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-primary/15 bg-white/90 text-primary shadow-sm"
+                        class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-white/90 text-primary shadow-sm"
                         aria-hidden="true"
                     >
                         <ShieldCheck class="h-6 w-6" :stroke-width="2" />

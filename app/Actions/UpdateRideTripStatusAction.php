@@ -79,10 +79,19 @@ class UpdateRideTripStatusAction
                         ]);
                     }
 
+                    $now = now();
+                    $refundAmount = round(
+                        (float) ($lockedTrip->total_passenger_brl ?? $rideRequest->total_passenger_brl ?? $rideRequest->estimated_cost_split ?? 0.0),
+                        2
+                    );
+
                     $lockedTrip->update([
                         'status' => TripStatus::CANCELLED,
                         'cancelled_by_user_id' => $actor->id,
-                        'cancelled_at' => now(),
+                        'cancelled_at' => $now,
+                        'refund_amount_brl' => $refundAmount,
+                        'refund_status' => 'full_refund',
+                        'pricing_adjusted_at' => $now,
                     ]);
 
                     return $lockedTrip->fresh();

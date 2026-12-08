@@ -73,16 +73,45 @@ let blurTimer = null;
 let searchAbortController = null;
 let reverseAbortController = null;
 
+function readInitialQueryParams() {
+    if (typeof window === 'undefined') return {};
+    const searchParams = new URLSearchParams(window.location.search);
+
+    const parseCoord = (key, min, max) => {
+        const raw = searchParams.get(key);
+        if (raw === null || raw.trim() === '') return null;
+        const parsed = Number(raw);
+        if (!Number.isFinite(parsed) || parsed < min || parsed > max) return null;
+        return Number(parsed.toFixed(6));
+    };
+
+    const originLat = parseCoord('origin_lat', -90, 90);
+    const originLng = parseCoord('origin_lng', -180, 180);
+    const destLat = parseCoord('destination_lat', -90, 90);
+    const destLng = parseCoord('destination_lng', -180, 180);
+
+    return {
+        origin_label: (searchParams.get('origin_label') || '').trim().slice(0, 180),
+        origin_lat: originLat !== null && originLng !== null ? originLat : null,
+        origin_lng: originLat !== null && originLng !== null ? originLng : null,
+        destination_label: (searchParams.get('destination_label') || '').trim().slice(0, 180),
+        destination_lat: destLat !== null && destLng !== null ? destLat : null,
+        destination_lng: destLat !== null && destLng !== null ? destLng : null,
+    };
+}
+
+const initialQuery = readInitialQueryParams();
+
 const form = useForm({
     title: '',
     role_in_routine: 'passenger',
     vehicle_id: null,
-    origin_label: '',
-    origin_lat: null,
-    origin_lng: null,
-    destination_label: '',
-    destination_lat: null,
-    destination_lng: null,
+    origin_label: initialQuery.origin_label || '',
+    origin_lat: initialQuery.origin_lat ?? null,
+    origin_lng: initialQuery.origin_lng ?? null,
+    destination_label: initialQuery.destination_label || '',
+    destination_lat: initialQuery.destination_lat ?? null,
+    destination_lng: initialQuery.destination_lng ?? null,
     days_of_week: ['mon', 'tue', 'wed', 'thu', 'fri'],
     departure_time: '07:15',
     time_tolerance_minutes: 15,
@@ -490,13 +519,15 @@ function selectRole(roleValue) {
         const defaultSeats = props.vehicles[0]?.default_seats ?? 3;
         form.seats = Math.min(6, Math.max(1, defaultSeats));
         form.vehicle_id = form.vehicle_id ?? props.vehicles[0]?.id ?? null;
+        form.time_tolerance_minutes = 0;
         form.detour_radius_km = detourDefault.value;
     } else {
         form.seats = 1;
         form.vehicle_id = null;
+        form.time_tolerance_minutes = Number(form.time_tolerance_minutes) > 0 ? form.time_tolerance_minutes : 15;
         form.detour_radius_km = 0;
     }
-    form.clearErrors('detour_radius_km', 'vehicle_id', 'seats');
+    form.clearErrors('detour_radius_km', 'time_tolerance_minutes', 'vehicle_id', 'seats');
 }
 
 function setDetourShortcut(km) {
@@ -566,7 +597,7 @@ onBeforeUnmount(() => {
             <Link
                 :href="route('routines.index')"
                 aria-label="Voltar para Minhas rotinas"
-                class="wego-glass-pill inline-flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center rounded-2xl text-ink transition hover:border-primary/40 hover:text-primary-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+                class="wego-glass-pill inline-flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center rounded-xl text-ink transition hover:border-primary/40 hover:text-primary-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
             >
                 <ArrowLeft class="h-5 w-5" :stroke-width="2" aria-hidden="true" />
             </Link>
@@ -608,7 +639,7 @@ onBeforeUnmount(() => {
                         "
                     >
                         <span
-                            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border shadow-sm"
+                            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border shadow-sm"
                             :class="
                                 form.role_in_routine === item.value
                                     ? item.value === 'driver'
@@ -676,13 +707,13 @@ onBeforeUnmount(() => {
                     <div
                         role="group"
                         aria-label="Ponto ativo no mapa"
-                        class="wego-glass-pill inline-grid grid-cols-2 gap-1 rounded-2xl p-1"
+                        class="wego-glass-pill inline-grid grid-cols-2 gap-1 rounded-xl p-1"
                     >
                         <button
                             type="button"
                             @click="activeMapTarget = 'origin'"
                             :aria-pressed="activeMapTarget === 'origin'"
-                            class="min-h-[44px] touch-manipulation rounded-xl px-4 text-sm font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                            class="min-h-[44px] touch-manipulation rounded-lg px-4 text-sm font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                             :class="
                                 activeMapTarget === 'origin'
                                     ? 'bg-primary text-white shadow-wego-card'
@@ -695,7 +726,7 @@ onBeforeUnmount(() => {
                             type="button"
                             @click="activeMapTarget = 'destination'"
                             :aria-pressed="activeMapTarget === 'destination'"
-                            class="min-h-[44px] touch-manipulation rounded-xl px-4 text-sm font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-deep/50"
+                            class="min-h-[44px] touch-manipulation rounded-lg px-4 text-sm font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-deep/50"
                             :class="
                                 activeMapTarget === 'destination'
                                     ? 'bg-accent-deep text-white shadow-wego-card'
@@ -1017,9 +1048,9 @@ onBeforeUnmount(() => {
                         </p>
                     </div>
 
-                    <div class="min-w-0">
+                    <div v-if="form.role_in_routine === 'passenger'" class="min-w-0">
                         <label for="time_tolerance_minutes" class="wego-label block">
-                            Tolerância (± {{ form.time_tolerance_minutes }} min)
+                            Tolerância de espera (+{{ form.time_tolerance_minutes }} min)
                         </label>
                         <div class="mt-1.5 flex min-h-[48px] items-center rounded-wego-input border border-line bg-surface px-4">
                             <input

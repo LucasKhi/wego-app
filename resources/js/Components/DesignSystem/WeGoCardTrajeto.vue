@@ -84,7 +84,7 @@ const iconTileClasses = computed(() => {
         "
     >
         <div
-            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border shadow-sm"
+            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border shadow-sm"
             :class="iconTileClasses"
             aria-hidden="true"
         >

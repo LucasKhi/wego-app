@@ -123,7 +123,7 @@ const maxWidthClass = computed(() => {
             >
                 <div
                     v-show="show"
-                    class="wego-glass-surface relative z-10 flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-[28px] text-ink shadow-wego-dock transition-all sm:rounded-wego-showcase"
+                    class="wego-glass-surface relative z-10 flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-xl text-ink shadow-wego-dock transition-all sm:rounded-xl"
                     :class="maxWidthClass"
                     style="padding-bottom: env(safe-area-inset-bottom, 0px);"
                 >
@@ -147,7 +147,7 @@ const maxWidthClass = computed(() => {
                         <button
                             v-if="closeable && showCloseButton"
                             type="button"
-                            class="inline-flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center rounded-2xl border border-line/80 bg-white/80 text-ink-soft transition hover:bg-pastel-lavender hover:text-primary-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                            class="inline-flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center rounded-xl border border-line/80 bg-white/80 text-ink-soft transition hover:bg-pastel-lavender hover:text-primary-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                             aria-label="Fechar janela"
                             @click="close"
                         >
@@ -159,7 +159,7 @@ const maxWidthClass = computed(() => {
                     <button
                         v-else-if="closeable && showCloseButton"
                         type="button"
-                        class="absolute right-3 top-3 z-20 inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-2xl border border-line/80 bg-white/85 text-ink-soft shadow-sm transition hover:bg-pastel-lavender hover:text-primary-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                        class="absolute right-3 top-3 z-20 inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl border border-line/80 bg-white/85 text-ink-soft shadow-sm transition hover:bg-pastel-lavender hover:text-primary-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                         aria-label="Fechar janela"
                         @click="close"
                     >

@@ -19,7 +19,7 @@ import { ShieldCheck } from 'lucide-vue-next';
         <div class="relative z-10 flex w-full max-w-[460px] min-w-0 flex-col items-center">
             <Link
                 :href="route('welcome')"
-                class="inline-flex min-h-[48px] items-center rounded-2xl px-3 py-2 transition hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+                class="inline-flex min-h-[48px] items-center rounded-xl px-3 py-2 transition hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
                 aria-label="Voltar para a página inicial do WeGo"
             >
                 <WeGoLogo size="lg" />
@@ -32,7 +32,7 @@ import { ShieldCheck } from 'lucide-vue-next';
             <main
                 id="conteudo-principal"
                 tabindex="-1"
-                class="wego-glass-surface mt-6 w-full min-w-0 rounded-wego-showcase px-5 py-6 focus:outline-none sm:px-8 sm:py-8"
+                class="wego-glass-surface mt-6 w-full min-w-0 rounded-xl px-5 py-6 focus:outline-none sm:px-8 sm:py-8"
             >
                 <slot />
             </main>

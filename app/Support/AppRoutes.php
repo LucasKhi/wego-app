@@ -60,10 +60,14 @@ final class AppRoutes
     // Busca e Compatibilidade de Caronas
     public const MATCHES_INDEX = '/buscar-caronas';
 
+    public const MATCHES_PREVIEW = '/buscar-caronas/previa';
+
     public const MATCHES_SHOW = '/buscar-caronas/{routine}';
 
     // Solicitações de Carona
     public const RIDE_REQUESTS_STORE = '/solicitacoes-carona';
+
+    public const RIDE_REQUESTS_IMMEDIATE = '/solicitacoes-carona/imediata';
 
     public const RIDE_REQUESTS_RESPOND = '/solicitacoes-carona/{rideRequest}/responder';
 
@@ -94,6 +98,8 @@ final class AppRoutes
     public const ADMIN_USERS_ROLE = '/painel-admin/usuarios/{user}/papel';
 
     public const ADMIN_ROUTINES_TOGGLE = '/painel-admin/caronas/{routine}/alternar';
+
+    public const ADMIN_PRICING_UPDATE = '/painel-admin/precificacao';
 
     // Nomes de rota (route names)
     public const NAME_WELCOME = 'welcome';
@@ -142,9 +148,13 @@ final class AppRoutes
 
     public const NAME_MATCHES_INDEX = 'matches.index';
 
+    public const NAME_MATCHES_PREVIEW = 'matches.preview';
+
     public const NAME_MATCHES_SHOW = 'matches.show';
 
     public const NAME_RIDE_REQUESTS_STORE = 'ride-requests.store';
+
+    public const NAME_RIDE_REQUESTS_IMMEDIATE = 'ride-requests.immediate';
 
     public const NAME_RIDE_REQUESTS_RESPOND = 'ride-requests.respond';
 
@@ -171,6 +181,8 @@ final class AppRoutes
     public const NAME_ADMIN_USERS_ROLE = 'admin.users.role';
 
     public const NAME_ADMIN_ROUTINES_TOGGLE = 'admin.routines.toggle';
+
+    public const NAME_ADMIN_PRICING_UPDATE = 'admin.pricing.update';
 
     /**
      * Retorna o mapa completo de nomes de rota para seus respectivos caminhos URI em PT-BR.
@@ -203,8 +215,10 @@ final class AppRoutes
             self::NAME_ROUTINES_TOGGLE => self::ROUTINES_TOGGLE,
             self::NAME_ROUTINES_DESTROY => self::ROUTINES_DESTROY,
             self::NAME_MATCHES_INDEX => self::MATCHES_INDEX,
+            self::NAME_MATCHES_PREVIEW => self::MATCHES_PREVIEW,
             self::NAME_MATCHES_SHOW => self::MATCHES_SHOW,
             self::NAME_RIDE_REQUESTS_STORE => self::RIDE_REQUESTS_STORE,
+            self::NAME_RIDE_REQUESTS_IMMEDIATE => self::RIDE_REQUESTS_IMMEDIATE,
             self::NAME_RIDE_REQUESTS_RESPOND => self::RIDE_REQUESTS_RESPOND,
             self::NAME_RIDES_INDEX => self::RIDES_INDEX,
             self::NAME_RIDE_TRIPS_CONFIRM => self::RIDE_TRIPS_CONFIRM,
@@ -218,6 +232,7 @@ final class AppRoutes
             self::NAME_ADMIN_DASHBOARD => self::ADMIN_DASHBOARD,
             self::NAME_ADMIN_USERS_ROLE => self::ADMIN_USERS_ROLE,
             self::NAME_ADMIN_ROUTINES_TOGGLE => self::ADMIN_ROUTINES_TOGGLE,
+            self::NAME_ADMIN_PRICING_UPDATE => self::ADMIN_PRICING_UPDATE,
         ];
     }
 }
