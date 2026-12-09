@@ -131,7 +131,7 @@ class PricingAndAdminSettingsTest extends TestCase
         ]);
 
         // Step 1: Create and accept request under initial pricing (5.10 / 7 / 12% / 2.50 -> TB 0.728571)
-        $this->actingAs($passengerA)
+        $responseA = $this->actingAs($passengerA)
             ->withHeader('Idempotency-Key', 'snap_req_a')
             ->post(AppRoutes::RIDE_REQUESTS_STORE, [
                 'driver_routine_id' => $driverRoutine->id,
@@ -140,10 +140,10 @@ class PricingAndAdminSettingsTest extends TestCase
                 'meeting_point_label' => 'Praça Jardim Camburi',
                 'meeting_lat' => -20.2602,
                 'meeting_lng' => -40.2641,
-            ])
-            ->assertRedirect(route(AppRoutes::NAME_RIDES_INDEX));
+            ]);
 
         $requestA = RideRequest::query()->where('passenger_routine_id', $routineA->id)->firstOrFail();
+        $responseA->assertRedirect(route(AppRoutes::NAME_RIDE_REQUESTS_SHOW, $requestA));
 
         $this->actingAs($driver)
             ->withHeader('Idempotency-Key', 'snap_accept_a')
@@ -197,7 +197,7 @@ class PricingAndAdminSettingsTest extends TestCase
             'time_tolerance_minutes' => 15,
         ]);
 
-        $this->actingAs($passengerB)
+        $responseB = $this->actingAs($passengerB)
             ->withHeader('Idempotency-Key', 'snap_req_b')
             ->post(AppRoutes::RIDE_REQUESTS_STORE, [
                 'driver_routine_id' => $driverRoutine->id,
@@ -206,10 +206,10 @@ class PricingAndAdminSettingsTest extends TestCase
                 'meeting_point_label' => 'Av. Dante Michelini',
                 'meeting_lat' => -20.2610,
                 'meeting_lng' => -40.2650,
-            ])
-            ->assertRedirect(route(AppRoutes::NAME_RIDES_INDEX));
+            ]);
 
         $requestB = RideRequest::query()->where('passenger_routine_id', $routineB->id)->firstOrFail();
+        $responseB->assertRedirect(route(AppRoutes::NAME_RIDE_REQUESTS_SHOW, $requestB));
 
         // 10 km * 1.000000 = 10.00 CB; 15% = 1.50 TA; 11.50 VP
         $this->assertSame(1.0, $requestB->base_rate_per_km_brl);
@@ -247,7 +247,7 @@ class PricingAndAdminSettingsTest extends TestCase
             'time_tolerance_minutes' => 15,
         ]);
 
-        $this->actingAs($passenger)
+        $tamperResponse = $this->actingAs($passenger)
             ->withHeader('Idempotency-Key', 'tamper_req_01')
             ->post(AppRoutes::RIDE_REQUESTS_STORE, [
                 'driver_routine_id' => $driverRoutine->id,
@@ -263,10 +263,10 @@ class PricingAndAdminSettingsTest extends TestCase
                 'total_passenger_brl' => 0.01,
                 'shared_distance_km' => 0.1,
                 'base_rate_per_km_brl' => 0.001,
-            ])
-            ->assertRedirect(route(AppRoutes::NAME_RIDES_INDEX));
+            ]);
 
         $rideRequest = RideRequest::query()->firstOrFail();
+        $tamperResponse->assertRedirect(route(AppRoutes::NAME_RIDE_REQUESTS_SHOW, $rideRequest));
 
         $this->assertSame(MatchRequestStatus::PENDING, $rideRequest->status);
         $this->assertSame(10.0, $rideRequest->shared_distance_km);

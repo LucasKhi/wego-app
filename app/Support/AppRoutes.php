@@ -67,12 +67,20 @@ final class AppRoutes
 
     public const RIDE_REQUESTS_IMMEDIATE = '/solicitacoes-carona/imediata';
 
+    public const RIDE_REQUESTS_SHOW = '/solicitacoes-carona/{rideRequest}';
+
     public const RIDE_REQUESTS_RESPOND = '/solicitacoes-carona/{rideRequest}/responder';
 
     // Agenda e Viagens
     public const RIDES_INDEX = '/minhas-caronas';
 
+    public const RIDE_TRIPS_SHOW = '/viagens/{rideTrip}';
+
     public const RIDE_TRIPS_CONFIRM = '/viagens/{rideTrip}/confirmar';
+
+    public const RIDE_TRIPS_ARRIVE = '/viagens/{rideTrip}/chegou';
+
+    public const RIDE_TRIPS_BOARD = '/viagens/{rideTrip}/embarcar';
 
     public const RIDE_TRIPS_CANCEL = '/viagens/{rideTrip}/cancelar';
 
@@ -89,6 +97,16 @@ final class AppRoutes
     public const PROFILE_UPDATE = '/perfil';
 
     public const PROFILE_DESTROY = '/perfil';
+
+    public const PROFILE_SETTINGS = '/perfil/configuracoes';
+
+    public const PROFILE_PREFERENCES_UPDATE = '/perfil/preferencias';
+
+    public const PROFILE_ROUTINES = '/perfil/rotinas';
+
+    public const PROFILE_HISTORY = '/perfil/historico';
+
+    public const PROFILE_HELP = '/perfil/ajuda';
 
     // Administração (RBAC: ADMIN)
     public const ADMIN_DASHBOARD = '/painel-admin';
@@ -152,11 +170,19 @@ final class AppRoutes
 
     public const NAME_RIDE_REQUESTS_IMMEDIATE = 'ride-requests.immediate';
 
+    public const NAME_RIDE_REQUESTS_SHOW = 'ride-requests.show';
+
     public const NAME_RIDE_REQUESTS_RESPOND = 'ride-requests.respond';
 
     public const NAME_RIDES_INDEX = 'rides.index';
 
+    public const NAME_RIDE_TRIPS_SHOW = 'ride-trips.show';
+
     public const NAME_RIDE_TRIPS_CONFIRM = 'ride-trips.confirm';
+
+    public const NAME_RIDE_TRIPS_ARRIVE = 'ride-trips.arrive';
+
+    public const NAME_RIDE_TRIPS_BOARD = 'ride-trips.board';
 
     public const NAME_RIDE_TRIPS_CANCEL = 'ride-trips.cancel';
 
@@ -171,6 +197,16 @@ final class AppRoutes
     public const NAME_PROFILE_UPDATE = 'profile.update';
 
     public const NAME_PROFILE_DESTROY = 'profile.destroy';
+
+    public const NAME_PROFILE_SETTINGS = 'profile.settings';
+
+    public const NAME_PROFILE_PREFERENCES_UPDATE = 'profile.preferences.update';
+
+    public const NAME_PROFILE_ROUTINES = 'profile.routines';
+
+    public const NAME_PROFILE_HISTORY = 'profile.history';
+
+    public const NAME_PROFILE_HELP = 'profile.help';
 
     public const NAME_ADMIN_DASHBOARD = 'admin.dashboard';
 
@@ -214,9 +250,13 @@ final class AppRoutes
             self::NAME_MATCHES_SHOW => self::MATCHES_SHOW,
             self::NAME_RIDE_REQUESTS_STORE => self::RIDE_REQUESTS_STORE,
             self::NAME_RIDE_REQUESTS_IMMEDIATE => self::RIDE_REQUESTS_IMMEDIATE,
+            self::NAME_RIDE_REQUESTS_SHOW => self::RIDE_REQUESTS_SHOW,
             self::NAME_RIDE_REQUESTS_RESPOND => self::RIDE_REQUESTS_RESPOND,
             self::NAME_RIDES_INDEX => self::RIDES_INDEX,
+            self::NAME_RIDE_TRIPS_SHOW => self::RIDE_TRIPS_SHOW,
             self::NAME_RIDE_TRIPS_CONFIRM => self::RIDE_TRIPS_CONFIRM,
+            self::NAME_RIDE_TRIPS_ARRIVE => self::RIDE_TRIPS_ARRIVE,
+            self::NAME_RIDE_TRIPS_BOARD => self::RIDE_TRIPS_BOARD,
             self::NAME_RIDE_TRIPS_CANCEL => self::RIDE_TRIPS_CANCEL,
             self::NAME_RIDE_TRIPS_COMPLETE => self::RIDE_TRIPS_COMPLETE,
             self::NAME_REVIEWS_STORE => self::REVIEWS_STORE,
@@ -224,6 +264,11 @@ final class AppRoutes
             self::NAME_PROFILE_EDIT => self::PROFILE_EDIT,
             self::NAME_PROFILE_UPDATE => self::PROFILE_UPDATE,
             self::NAME_PROFILE_DESTROY => self::PROFILE_DESTROY,
+            self::NAME_PROFILE_SETTINGS => self::PROFILE_SETTINGS,
+            self::NAME_PROFILE_PREFERENCES_UPDATE => self::PROFILE_PREFERENCES_UPDATE,
+            self::NAME_PROFILE_ROUTINES => self::PROFILE_ROUTINES,
+            self::NAME_PROFILE_HISTORY => self::PROFILE_HISTORY,
+            self::NAME_PROFILE_HELP => self::PROFILE_HELP,
             self::NAME_ADMIN_DASHBOARD => self::ADMIN_DASHBOARD,
             self::NAME_ADMIN_USERS_ROLE => self::ADMIN_USERS_ROLE,
             self::NAME_ADMIN_ROUTINES_TOGGLE => self::ADMIN_ROUTINES_TOGGLE,

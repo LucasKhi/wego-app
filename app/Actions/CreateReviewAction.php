@@ -14,10 +14,17 @@ class CreateReviewAction
     /**
      * Records a participant review for a confirmed/completed trip and recalculates
      * the reviewed user's rating average server-side inside a MySQL transaction.
+     *
+     * @param  list<string>  $tags
      */
-    public function execute(User $reviewer, RideTrip $rideTrip, int $rating, ?string $comment = null): Review
-    {
-        return DB::transaction(function () use ($reviewer, $rideTrip, $rating, $comment): Review {
+    public function execute(
+        User $reviewer,
+        RideTrip $rideTrip,
+        int $rating,
+        ?string $comment = null,
+        array $tags = []
+    ): Review {
+        return DB::transaction(function () use ($reviewer, $rideTrip, $rating, $comment, $tags): Review {
             $lockedTrip = RideTrip::query()
                 ->with(['rideRequest.driverRoutine.user', 'rideRequest.passengerRoutine.user'])
                 ->whereKey($rideTrip->id)
@@ -48,12 +55,18 @@ class CreateReviewAction
                 ]);
             }
 
+            $cleanTags = array_values(array_filter(
+                array_map(static fn ($tag): string => trim((string) $tag), $tags),
+                static fn (string $tag): bool => $tag !== ''
+            ));
+
             $review = Review::query()->create([
                 'ride_trip_id' => $lockedTrip->id,
                 'reviewer_id' => $reviewer->id,
                 'reviewed_user_id' => $reviewedUser->id,
                 'rating' => $rating,
                 'comment' => $comment ? trim($comment) : null,
+                'tags' => $cleanTags,
             ]);
 
             $avg = Review::query()

@@ -19,6 +19,7 @@ class Review extends Model
         'reviewed_user_id',
         'rating',
         'comment',
+        'tags',
     ];
 
     /**
@@ -28,6 +29,7 @@ class Review extends Model
     {
         return [
             'rating' => 'integer',
+            'tags' => 'array',
         ];
     }
 

@@ -1,19 +1,19 @@
 <script setup>
-import DayChips from '@/Components/DayChips.vue';
 import WeGoAvatar from '@/Components/DesignSystem/WeGoAvatar.vue';
 import WeGoButton from '@/Components/DesignSystem/WeGoButton.vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import {
+    ArrowLeft,
+    CheckCircle2,
     ChevronRight,
     Compass,
-    Route,
-    ShieldCheck,
+    SlidersHorizontal,
     Star,
-    Users,
 } from 'lucide-vue-next';
+import { computed, ref } from 'vue';
 
-defineProps({
+const props = defineProps({
     userRoutines: {
         type: Array,
         required: true,
@@ -36,7 +36,17 @@ defineProps({
     },
 });
 
+const filtersOpen = ref(false);
 const radiusOptions = [3, 5, 10, 15];
+
+const selectedRoutine = computed(
+    () => props.userRoutines.find((r) => r.id === props.selectedRoutineId) ?? props.userRoutines[0] ?? null,
+);
+
+const selectedDepartureFormatted = computed(() => {
+    const raw = String(selectedRoutine.value?.departure_time || '').slice(0, 5);
+    return raw ? raw.replace(':', 'h') : '--h--';
+});
 
 function filterBy(routineId, radius) {
     router.get(
@@ -47,7 +57,7 @@ function filterBy(routineId, radius) {
 }
 
 function formatBrl(value) {
-    return Number(value).toLocaleString('pt-BR', {
+    return Number(value ?? 0).toLocaleString('pt-BR', {
         style: 'currency',
         currency: 'BRL',
     });
@@ -62,40 +72,59 @@ function formatKm(value) {
     });
 }
 
-function formatPercent(value) {
-    const num = Number(value ?? 12);
-    if (Number.isNaN(num)) return '12';
-    return num.toLocaleString('pt-BR', {
-        minimumFractionDigits: Number.isInteger(num) ? 0 : 1,
-        maximumFractionDigits: 2,
-    });
+function formatTimeShort(raw) {
+    const clean = String(raw || '').slice(0, 5);
+    return clean ? clean.replace(':', 'h') : '--h--';
 }
 
-function detourShortLabel(detourKm) {
-    const value = Number(detourKm ?? 0);
-    return value > 0 ? `≤ ${formatKm(value)} km` : '0 km';
+function formatRating(value) {
+    return Number(value || 0)
+        .toFixed(1)
+        .replace('.', ',');
+}
+
+function avatarTone(index) {
+    return index % 2 === 0 ? 'primary' : 'sage';
 }
 </script>
 
 <template>
-    <Head title="Caronas compatíveis" />
+    <Head title="Motoristas compatíveis" />
 
-    <AuthenticatedLayout>
-        <section class="space-y-4">
+    <AuthenticatedLayout :hide-mobile-header="true">
+        <section class="mx-auto w-full max-w-2xl space-y-4 px-4 pt-4 pb-8 md:px-0 md:pt-2">
+            <!-- Top Clean Header (Print F) -->
             <header class="flex items-center justify-between gap-3">
-                <h1 class="wego-display">Caronas compatíveis</h1>
-                <span
+                <div class="flex min-w-0 items-center gap-2.5">
+                    <Link
+                        :href="route('routines.index')"
+                        aria-label="Voltar para o início"
+                        class="inline-flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center rounded-xl text-ink transition hover:bg-pastel-lavender hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                    >
+                        <ArrowLeft class="h-5 w-5" :stroke-width="2.2" aria-hidden="true" />
+                    </Link>
+                    <h1 class="truncate font-display text-xl font-extrabold tracking-tight text-ink">
+                        Motoristas compatíveis
+                    </h1>
+                </div>
+
+                <button
                     v-if="userRoutines.length > 0"
-                    class="inline-flex min-h-[30px] shrink-0 items-center rounded-full border border-primary/20 bg-pastel-lavender px-3 py-1 text-xs font-bold text-primary-deep"
+                    type="button"
+                    @click="filtersOpen = !filtersOpen"
+                    :aria-expanded="filtersOpen"
+                    aria-label="Filtrar rotina e raio"
+                    class="inline-flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center rounded-xl text-primary transition hover:bg-pastel-lavender focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                    :class="filtersOpen ? 'bg-pastel-lavender' : ''"
                 >
-                    {{ matches.length }}
-                </span>
+                    <SlidersHorizontal class="h-5 w-5" :stroke-width="2.2" aria-hidden="true" />
+                </button>
             </header>
 
             <!-- No active routines -->
             <div
                 v-if="userRoutines.length === 0"
-                class="wego-card-calm border-dashed border-primary/30 px-6 py-10 text-center"
+                class="rounded-xl border border-dashed border-primary/30 bg-white px-6 py-10 text-center shadow-wego-card"
             >
                 <div
                     class="mx-auto flex h-14 w-14 items-center justify-center rounded-xl border border-primary/15 bg-pastel-lavender text-primary shadow-sm"
@@ -114,8 +143,21 @@ function detourShortLabel(detourKm) {
             </div>
 
             <template v-else>
-                <!-- Compact Liquid Glass Filter Bar -->
-                <div class="wego-glass-surface space-y-3 rounded-wego-card p-3.5">
+                <!-- Lavender Filter Summary Banner (Print F) -->
+                <div
+                    class="flex items-center gap-2.5 rounded-xl bg-primary-tint px-3.5 py-2.5 text-sm font-semibold text-primary"
+                >
+                    <CheckCircle2 class="h-4 w-4 shrink-0" :stroke-width="2.2" aria-hidden="true" />
+                    <span class="min-w-0 truncate">
+                        Filtro: desvio até {{ radiusKm }} km · chegada ~{{ selectedDepartureFormatted }}
+                    </span>
+                </div>
+
+                <!-- Collapsible Routine & Radius Filter Panel -->
+                <div
+                    v-if="filtersOpen"
+                    class="wego-glass-surface space-y-3 rounded-xl border border-line bg-white/95 p-3.5 shadow-wego-card"
+                >
                     <div class="flex gap-2 overflow-x-auto pb-0.5">
                         <button
                             v-for="routine in userRoutines"
@@ -141,13 +183,13 @@ function detourShortLabel(detourKm) {
                                         : 'text-ink-soft'
                                 "
                             >
-                                {{ routine.departure_time }}
+                                {{ formatTimeShort(routine.departure_time) }}
                             </span>
                         </button>
                     </div>
 
                     <div class="flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-3">
-                        <span class="text-xs font-bold text-ink-soft">Raio</span>
+                        <span class="text-xs font-bold text-ink-soft">Raio de busca</span>
                         <div class="flex flex-wrap gap-1.5">
                             <button
                                 v-for="r in radiusOptions"
@@ -155,11 +197,11 @@ function detourShortLabel(detourKm) {
                                 type="button"
                                 @click="filterBy(selectedRoutineId, r)"
                                 :aria-pressed="radiusKm === r"
-                                class="min-h-[44px] min-w-[54px] touch-manipulation rounded-full border px-3.5 py-2 text-xs font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                                class="min-h-[40px] min-w-[54px] touch-manipulation rounded-full border px-3 py-1.5 text-xs font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                                 :class="
                                     radiusKm === r
                                         ? 'border-primary bg-primary text-white shadow-wego-card'
-                                        : 'border-line bg-white/90 text-ink hover:border-primary/40 hover:bg-pastel-lavender'
+                                        : 'border-line bg-white text-ink hover:border-primary/40 hover:bg-pastel-lavender'
                                 "
                             >
                                 {{ r }} km
@@ -171,7 +213,7 @@ function detourShortLabel(detourKm) {
                 <!-- No matches found -->
                 <div
                     v-if="matches.length === 0"
-                    class="wego-card-calm px-6 py-10 text-center"
+                    class="rounded-xl border border-line bg-white px-6 py-10 text-center shadow-wego-card"
                 >
                     <div
                         class="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-sky-ink/15 bg-pastel-sky text-sky-ink shadow-sm"
@@ -179,166 +221,66 @@ function detourShortLabel(detourKm) {
                     >
                         <Compass class="h-6 w-6" :stroke-width="2" />
                     </div>
-                    <h2 class="wego-title mt-3.5">Nenhuma carona neste raio</h2>
+                    <h2 class="wego-title mt-3.5">Nenhum motorista neste raio</h2>
                     <p class="wego-support mx-auto mt-1 text-xs">
-                        Tente ampliar o raio para 10 km ou 15 km.
+                        Toque no ícone de filtro acima para ampliar o raio para 10 km ou 15 km.
                     </p>
                 </div>
 
-                <!-- BlaBlaCar-style Clean Match Cards -->
-                <div v-else class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                    <article
-                        v-for="match in matches"
+                <!-- Clean Driver Match Cards (Print F) -->
+                <div v-else class="space-y-3">
+                    <Link
+                        v-for="(match, index) in matches"
                         :key="match.candidate_routine.id"
-                        class="wego-card-calm wego-interactive-lift flex min-w-0 flex-col justify-between p-4 sm:p-5"
+                        :href="
+                            route('matches.show', {
+                                routine: match.candidate_routine.id,
+                                source_routine_id: selectedRoutineId,
+                            })
+                        "
+                        class="flex items-center gap-3.5 rounded-xl border border-line bg-white p-4 shadow-wego-card transition hover:border-primary/40 hover:bg-pastel-lavender/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 active:scale-[0.99]"
                     >
-                        <div class="min-w-0 space-y-3.5">
-                            <!-- Driver / Candidate Header -->
-                            <div class="flex items-center justify-between gap-3">
-                                <div class="flex min-w-0 items-center gap-3">
-                                    <WeGoAvatar
-                                        :name="match.candidate_routine.user?.name || 'WeGo'"
-                                        size="md"
-                                        :tone="
-                                            match.candidate_routine.role_in_routine === 'driver'
-                                                ? 'primary'
-                                                : 'sky'
-                                        "
-                                    />
-                                    <div class="min-w-0">
-                                        <div class="flex items-center gap-1.5">
-                                            <h2 class="truncate font-display text-base font-extrabold text-ink">
-                                                {{ match.candidate_routine.user?.name }}
-                                            </h2>
-                                            <ShieldCheck
-                                                v-if="match.candidate_routine.user?.is_verified"
-                                                class="h-4 w-4 shrink-0 text-accent-deep"
-                                                :stroke-width="2.2"
-                                                title="Verificado"
-                                            />
-                                        </div>
-                                        <div class="mt-0.5 flex items-center gap-2 text-xs text-ink-soft">
-                                            <span class="inline-flex items-center gap-1 font-bold text-ink">
-                                                <Star
-                                                    class="h-3.5 w-3.5 fill-wego-star text-wego-star"
-                                                    aria-hidden="true"
-                                                />
-                                                {{
-                                                    Number(
-                                                        match.candidate_routine.user?.rating_avg ||
-                                                            0,
-                                                    ).toFixed(1)
-                                                }}
-                                            </span>
-                                            <span>·</span>
-                                            <span>
-                                                {{ match.candidate_routine.user?.trips_count || 0 }}
-                                                viagens
-                                            </span>
-                                        </div>
-                                    </div>
-                                </div>
+                        <WeGoAvatar
+                            :name="match.candidate_routine.user?.name || 'WeGo'"
+                            size="md"
+                            :tone="avatarTone(index)"
+                        />
 
-                                <span
-                                    class="inline-flex min-h-[28px] shrink-0 items-center rounded-full border border-accent-deep/25 bg-pastel-sage px-3 py-1 text-xs font-extrabold text-accent-deep"
-                                >
-                                    {{ match.compatibility_score }}%
+                        <div class="min-w-0 flex-1 space-y-1">
+                            <div class="flex items-center gap-2">
+                                <h2 class="truncate font-display text-base font-extrabold text-ink">
+                                    {{ match.candidate_routine.user?.name }}
+                                </h2>
+                                <span class="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-ink-soft">
+                                    <Star
+                                        class="h-3.5 w-3.5 fill-wego-star text-wego-star"
+                                        aria-hidden="true"
+                                    />
+                                    {{ formatRating(match.candidate_routine.user?.rating_avg) }}
                                 </span>
                             </div>
 
-                            <!-- Time + Vertical Route Connector: ● Origin -> ■ Destination -->
-                            <div class="flex items-stretch gap-3 rounded-wego-input border border-line/80 bg-surface p-3.5">
-                                <div class="flex shrink-0 flex-col justify-between text-right">
-                                    <span class="font-display text-base font-extrabold leading-none text-ink">
-                                        {{ match.candidate_routine.departure_time }}
-                                    </span>
-                                    <span class="text-[11px] font-semibold text-ink-soft">
-                                        {{ formatKm(match.pickup_detour_km ?? match.origin_distance_km) }} km
-                                    </span>
-                                </div>
+                            <p class="truncate text-xs font-medium text-ink-soft">
+                                Chega ~{{ formatTimeShort(match.candidate_routine.departure_time) }} ·
+                                desvio {{ formatKm(match.pickup_detour_km ?? match.origin_distance_km) }} km ·
+                                <strong class="font-bold text-accent-deep">
+                                    {{
+                                        formatBrl(
+                                            match.cost_split?.total_passenger_brl ??
+                                                match.cost_split?.per_person_per_trip_brl ??
+                                                0,
+                                        )
+                                    }}
+                                </strong>
+                            </p>
 
-                                <div class="flex flex-col items-center py-0.5" aria-hidden="true">
-                                    <span class="h-2.5 w-2.5 rounded-full bg-primary" />
-                                    <span class="my-1 w-0.5 flex-1 rounded-full bg-line" />
-                                    <span class="h-2.5 w-2.5 rounded-[2px] bg-sky-ink" />
-                                </div>
-
-                                <div class="min-w-0 flex-1 space-y-2.5 text-sm">
-                                    <p class="truncate font-semibold text-ink">
-                                        {{ match.candidate_routine.origin_label }}
-                                    </p>
-                                    <p class="truncate font-semibold text-ink">
-                                        {{ match.candidate_routine.destination_label }}
-                                    </p>
-                                </div>
-                            </div>
-
-                            <!-- Common Days -->
-                            <DayChips :days="match.common_days" :options="dayOptions" compact />
+                            <p class="text-xs font-bold text-primary">
+                                Solicitar carona →
+                            </p>
                         </div>
 
-                        <!-- Bottom Strip: Short Pills (Detour, Seats, Distance, Total) + Direct CTA -->
-                        <div class="mt-4 flex flex-wrap items-center justify-between gap-2.5 border-t border-line pt-3.5">
-                            <div class="min-w-0 space-y-1.5">
-                                <div class="flex flex-wrap items-center gap-1.5">
-                                    <span
-                                        class="inline-flex min-h-[28px] items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold"
-                                        :class="
-                                            Number(match.driver_detour_radius_km ?? 0) > 0
-                                                ? 'border-warn/25 bg-pastel-butter text-amber-900'
-                                                : 'border-line bg-surface text-ink-soft'
-                                        "
-                                        :title="`Desvio no trajeto: ${formatKm(match.pickup_detour_km ?? match.origin_distance_km)} km · máx ${detourShortLabel(match.driver_detour_radius_km)}`"
-                                    >
-                                        <Route class="h-3.5 w-3.5 shrink-0" :stroke-width="2" aria-hidden="true" />
-                                        Desvio: {{ formatKm(match.pickup_detour_km ?? match.origin_distance_km) }} km · máx
-                                        {{ detourShortLabel(match.driver_detour_radius_km) }}
-                                    </span>
-
-                                    <span
-                                        class="inline-flex min-h-[28px] items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-0.5 text-xs font-bold text-ink"
-                                    >
-                                        <Users class="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                                        {{ match.available_seats }}
-                                        {{ match.available_seats === 1 ? 'vaga' : 'vagas' }}
-                                    </span>
-
-                                    <span
-                                        class="inline-flex min-h-[28px] items-center rounded-full border border-accent-deep/20 bg-pastel-sage px-2.5 py-0.5 font-display text-xs font-extrabold text-accent-deep"
-                                    >
-                                        {{
-                                            formatBrl(
-                                                match.cost_split.total_passenger_brl ??
-                                                    match.cost_split.per_person_per_trip_brl,
-                                            )
-                                        }}
-                                    </span>
-                                </div>
-
-                                <p
-                                    v-if="match.cost_split.base_contribution_brl !== undefined"
-                                    class="text-[11px] font-medium text-ink-soft"
-                                >
-                                    {{ formatKm(match.cost_split.shared_distance_km ?? match.cost_split.estimated_road_km) }} km ·
-                                    base {{ formatBrl(match.cost_split.base_contribution_brl) }} + taxa
-                                    {{ formatPercent(match.cost_split.service_fee_percent) }}%
-                                </p>
-                            </div>
-
-                            <Link
-                                :href="
-                                    route('matches.show', {
-                                        routine: match.candidate_routine.id,
-                                        source_routine_id: selectedRoutineId,
-                                    })
-                                "
-                                class="inline-flex min-h-[44px] touch-manipulation items-center justify-center gap-1 rounded-wego-btn bg-primary px-4 py-2 text-sm font-semibold text-white shadow-wego-card transition hover:bg-primary-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas active:scale-[0.985]"
-                            >
-                                <span>Ver</span>
-                                <ChevronRight class="h-4 w-4" :stroke-width="2.2" aria-hidden="true" />
-                            </Link>
-                        </div>
-                    </article>
+                        <ChevronRight class="h-4 w-4 shrink-0 text-ink-soft" aria-hidden="true" />
+                    </Link>
                 </div>
             </template>
         </section>

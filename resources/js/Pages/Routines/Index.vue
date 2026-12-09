@@ -1223,27 +1223,19 @@ onBeforeUnmount(() => {
                             <span>Minhas caronas</span>
                         </Link>
 
-                        <button
-                            type="button"
-                            disabled
-                            aria-disabled="true"
-                            class="flex min-h-[48px] w-full cursor-not-allowed items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-sm font-semibold text-ink-soft opacity-80"
+                        <Link
+                            :href="route('profile.history')"
+                            @click="closeMenu"
+                            class="flex min-h-[48px] w-full touch-manipulation items-center gap-3 rounded-xl px-2.5 py-2 text-sm font-semibold text-ink transition hover:bg-pastel-lavender/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                         >
-                            <span class="flex items-center gap-3">
-                                <span
-                                    class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-surface text-ink-soft"
-                                    aria-hidden="true"
-                                >
-                                    <History class="h-4 w-4" :stroke-width="2.1" />
-                                </span>
-                                <span>Histórico</span>
-                            </span>
                             <span
-                                class="shrink-0 rounded-md bg-pastel-butter px-2 py-0.5 text-[11px] font-semibold text-warn"
+                                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-surface text-ink-soft"
+                                aria-hidden="true"
                             >
-                                Em breve
+                                <History class="h-4 w-4" :stroke-width="2.1" />
                             </span>
-                        </button>
+                            <span>Histórico</span>
+                        </Link>
 
                         <div class="my-1.5 border-t border-line" />
 

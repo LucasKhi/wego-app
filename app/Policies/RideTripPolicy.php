@@ -25,6 +25,20 @@ class RideTripPolicy
         return $this->view($user, $rideTrip) && ! $rideTrip->status->isFinal();
     }
 
+    public function arrive(User $user, RideTrip $rideTrip): bool
+    {
+        $rideTrip->loadMissing(['rideRequest.driverRoutine']);
+
+        return ($rideTrip->rideRequest?->isDriver($user) ?? false)
+            && in_array($rideTrip->status, [TripStatus::SCHEDULED, TripStatus::CONFIRMED], true);
+    }
+
+    public function board(User $user, RideTrip $rideTrip): bool
+    {
+        return $this->view($user, $rideTrip)
+            && in_array($rideTrip->status, [TripStatus::SCHEDULED, TripStatus::CONFIRMED, TripStatus::ARRIVED], true);
+    }
+
     public function cancel(User $user, RideTrip $rideTrip): bool
     {
         return $this->view($user, $rideTrip) && $rideTrip->status->isCancellable();
@@ -32,13 +46,18 @@ class RideTripPolicy
 
     public function complete(User $user, RideTrip $rideTrip): bool
     {
-        return $this->view($user, $rideTrip) && $rideTrip->status === TripStatus::CONFIRMED;
+        return $this->view($user, $rideTrip)
+            && in_array(
+                $rideTrip->status,
+                [TripStatus::SCHEDULED, TripStatus::CONFIRMED, TripStatus::ARRIVED, TripStatus::IN_PROGRESS],
+                true
+            );
     }
 
     public function review(User $user, RideTrip $rideTrip): bool
     {
         return $this->view($user, $rideTrip)
-            && in_array($rideTrip->status, [TripStatus::CONFIRMED, TripStatus::COMPLETED], true);
+            && $rideTrip->status === TripStatus::COMPLETED;
     }
 
     public function report(User $user, RideTrip $rideTrip): bool

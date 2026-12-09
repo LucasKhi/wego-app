@@ -447,12 +447,9 @@ class MatchingDiscoveryTest extends TestCase
             'time_tolerance_minutes' => 20,
         ];
 
-        $this->actingAs($passenger)
+        $immediateResponse = $this->actingAs($passenger)
             ->withHeader('Idempotency-Key', 'immediate_corridor_01')
-            ->post(AppRoutes::RIDE_REQUESTS_IMMEDIATE, $payload)
-            ->assertRedirect(route(AppRoutes::NAME_RIDES_INDEX))
-            ->assertSessionHasNoErrors()
-            ->assertSessionHas('success');
+            ->post(AppRoutes::RIDE_REQUESTS_IMMEDIATE, $payload);
 
         // Passenger routine created with LGPD-masked origin coordinates and detour = 0
         $passengerRoutine = $passenger->routines()->firstOrFail();
@@ -468,6 +465,11 @@ class MatchingDiscoveryTest extends TestCase
             ->where('passenger_routine_id', $passengerRoutine->id)
             ->firstOrFail();
 
+        $immediateResponse
+            ->assertRedirect(route(AppRoutes::NAME_RIDE_REQUESTS_SHOW, $rideRequest))
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('success');
+
         $this->assertSame(MatchRequestStatus::PENDING, $rideRequest->status);
         $this->assertSame(['mon', 'wed'], $rideRequest->selected_days);
         $this->assertSame(10.0, $rideRequest->shared_distance_km);
@@ -479,7 +481,7 @@ class MatchingDiscoveryTest extends TestCase
         $this->actingAs($passenger)
             ->withHeader('Idempotency-Key', 'immediate_corridor_01')
             ->post(AppRoutes::RIDE_REQUESTS_IMMEDIATE, $payload)
-            ->assertRedirect(route(AppRoutes::NAME_RIDES_INDEX));
+            ->assertRedirect(route(AppRoutes::NAME_RIDE_REQUESTS_SHOW, $rideRequest));
 
         $this->assertDatabaseCount('ride_requests', 1);
     }

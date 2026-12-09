@@ -64,18 +64,19 @@ class RideRequestAndTripLifecycleTest extends TestCase
             ->withHeader('Idempotency-Key', $idempotencyKey)
             ->post(AppRoutes::RIDE_REQUESTS_STORE, $payload);
 
-        $first->assertRedirect(route(AppRoutes::NAME_RIDES_INDEX));
+        $rideRequest = RideRequest::query()->firstOrFail();
+        $first->assertRedirect(route(AppRoutes::NAME_RIDE_REQUESTS_SHOW, $rideRequest));
 
         // Replaying with the exact same Idempotency-Key must NOT duplicate records
         $replay = $this->actingAs($passenger)
             ->withHeader('Idempotency-Key', $idempotencyKey)
             ->post(AppRoutes::RIDE_REQUESTS_STORE, $payload);
 
-        $replay->assertRedirect(route(AppRoutes::NAME_RIDES_INDEX));
+        $replay->assertRedirect(route(AppRoutes::NAME_RIDE_REQUESTS_SHOW, $rideRequest));
 
         $this->assertDatabaseCount('ride_requests', 1);
 
-        $rideRequest = RideRequest::query()->firstOrFail();
+        $rideRequest->refresh();
         $this->assertSame(MatchRequestStatus::PENDING, $rideRequest->status);
         $this->assertGreaterThanOrEqual(2.50, $rideRequest->estimated_cost_split);
         $this->assertNotEquals(0.01, $rideRequest->estimated_cost_split);
@@ -116,7 +117,7 @@ class RideRequestAndTripLifecycleTest extends TestCase
         ]);
 
         // Both passengers submit requests while the single seat is still available
-        $this->actingAs($passengerA)
+        $responseA = $this->actingAs($passengerA)
             ->withHeader('Idempotency-Key', 'req_a')
             ->post(route(AppRoutes::NAME_RIDE_REQUESTS_STORE), [
                 'driver_routine_id' => $driverRoutine->id,
@@ -125,10 +126,9 @@ class RideRequestAndTripLifecycleTest extends TestCase
                 'meeting_point_label' => 'Praça Jardim Camburi',
                 'meeting_lat' => -20.2580,
                 'meeting_lng' => -40.2670,
-            ])
-            ->assertRedirect(route(AppRoutes::NAME_RIDES_INDEX));
+            ]);
 
-        $this->actingAs($passengerB)
+        $responseB = $this->actingAs($passengerB)
             ->withHeader('Idempotency-Key', 'req_b')
             ->post(route(AppRoutes::NAME_RIDE_REQUESTS_STORE), [
                 'driver_routine_id' => $driverRoutine->id,
@@ -137,11 +137,13 @@ class RideRequestAndTripLifecycleTest extends TestCase
                 'meeting_point_label' => 'Av. Dante Michelini',
                 'meeting_lat' => -20.2590,
                 'meeting_lng' => -40.2650,
-            ])
-            ->assertRedirect(route(AppRoutes::NAME_RIDES_INDEX));
+            ]);
 
         $requestA = RideRequest::query()->where('passenger_routine_id', $routineA->id)->firstOrFail();
         $requestB = RideRequest::query()->where('passenger_routine_id', $routineB->id)->firstOrFail();
+
+        $responseA->assertRedirect(route(AppRoutes::NAME_RIDE_REQUESTS_SHOW, $requestA));
+        $responseB->assertRedirect(route(AppRoutes::NAME_RIDE_REQUESTS_SHOW, $requestB));
 
         // Requester cannot self-accept (Policy protection)
         $this->actingAs($passengerA)

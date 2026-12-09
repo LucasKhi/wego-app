@@ -52,14 +52,22 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name(AppRoutes::NAME_RIDE_REQUESTS_STORE);
     Route::post(AppRoutes::RIDE_REQUESTS_IMMEDIATE, [MatchController::class, 'storeImmediateRequest'])
         ->name(AppRoutes::NAME_RIDE_REQUESTS_IMMEDIATE);
+    Route::get(AppRoutes::RIDE_REQUESTS_SHOW, [RideScheduleController::class, 'showRequest'])
+        ->name(AppRoutes::NAME_RIDE_REQUESTS_SHOW);
     Route::post(AppRoutes::RIDE_REQUESTS_RESPOND, [MatchController::class, 'respond'])
         ->name(AppRoutes::NAME_RIDE_REQUESTS_RESPOND);
 
     // Agenda de caronas e viagens recorrentes
     Route::get(AppRoutes::RIDES_INDEX, [RideScheduleController::class, 'index'])
         ->name(AppRoutes::NAME_RIDES_INDEX);
+    Route::get(AppRoutes::RIDE_TRIPS_SHOW, [RideScheduleController::class, 'showTrip'])
+        ->name(AppRoutes::NAME_RIDE_TRIPS_SHOW);
     Route::post(AppRoutes::RIDE_TRIPS_CONFIRM, [RideScheduleController::class, 'confirmTrip'])
         ->name(AppRoutes::NAME_RIDE_TRIPS_CONFIRM);
+    Route::post(AppRoutes::RIDE_TRIPS_ARRIVE, [RideScheduleController::class, 'markArrived'])
+        ->name(AppRoutes::NAME_RIDE_TRIPS_ARRIVE);
+    Route::post(AppRoutes::RIDE_TRIPS_BOARD, [RideScheduleController::class, 'confirmBoarding'])
+        ->name(AppRoutes::NAME_RIDE_TRIPS_BOARD);
     Route::post(AppRoutes::RIDE_TRIPS_CANCEL, [RideScheduleController::class, 'cancelTrip'])
         ->name(AppRoutes::NAME_RIDE_TRIPS_CANCEL);
     Route::post(AppRoutes::RIDE_TRIPS_COMPLETE, [RideScheduleController::class, 'completeTrip'])
@@ -78,6 +86,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name(AppRoutes::NAME_PROFILE_UPDATE);
     Route::delete(AppRoutes::PROFILE_DESTROY, [ProfileController::class, 'destroy'])
         ->name(AppRoutes::NAME_PROFILE_DESTROY);
+    Route::get(AppRoutes::PROFILE_SETTINGS, [ProfileController::class, 'settings'])
+        ->name(AppRoutes::NAME_PROFILE_SETTINGS);
+    Route::patch(AppRoutes::PROFILE_PREFERENCES_UPDATE, [ProfileController::class, 'updatePreferences'])
+        ->name(AppRoutes::NAME_PROFILE_PREFERENCES_UPDATE);
+    Route::get(AppRoutes::PROFILE_ROUTINES, [ProfileController::class, 'routines'])
+        ->name(AppRoutes::NAME_PROFILE_ROUTINES);
+    Route::get(AppRoutes::PROFILE_HISTORY, [ProfileController::class, 'history'])
+        ->name(AppRoutes::NAME_PROFILE_HISTORY);
+    Route::get(AppRoutes::PROFILE_HELP, [ProfileController::class, 'help'])
+        ->name(AppRoutes::NAME_PROFILE_HELP);
 });
 
 Route::middleware(['auth', 'verified', 'role:ADMIN'])->group(function () {

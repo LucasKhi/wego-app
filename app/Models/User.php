@@ -35,6 +35,9 @@ class User extends Authenticatable implements MustVerifyEmail
         'role',
         'organization_name',
         'is_verified',
+        'notify_rides',
+        'quiet_weekends',
+        'hide_photo_until_confirmed',
     ];
 
     /**
@@ -57,6 +60,9 @@ class User extends Authenticatable implements MustVerifyEmail
             'is_verified' => 'boolean',
             'rating_avg' => 'float',
             'trips_count' => 'integer',
+            'notify_rides' => 'boolean',
+            'quiet_weekends' => 'boolean',
+            'hide_photo_until_confirmed' => 'boolean',
         ];
     }
 

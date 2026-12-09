@@ -146,7 +146,11 @@ class RespondRideRequestAction
 
         $upcomingTrips = RideTrip::query()
             ->where('ride_request_id', $rideRequest->id)
-            ->whereIn('status', [TripStatus::SCHEDULED->value, TripStatus::CONFIRMED->value])
+            ->whereIn('status', [
+                TripStatus::SCHEDULED->value,
+                TripStatus::CONFIRMED->value,
+                TripStatus::ARRIVED->value,
+            ])
             ->whereDate('scheduled_date', '>=', today())
             ->lockForUpdate()
             ->get();
@@ -202,6 +206,7 @@ class RespondRideRequestAction
                     'driver_confirmed' => false,
                     'passenger_confirmed' => false,
                     'status' => TripStatus::SCHEDULED,
+                    'boarding_code' => str_pad((string) random_int(0, 9999), 4, '0', STR_PAD_LEFT),
                     'shared_distance_km' => $rideRequest->shared_distance_km,
                     'driver_route_distance_km' => $rideRequest->driver_route_distance_km,
                     'base_contribution_brl' => $rideRequest->base_contribution_brl,

@@ -230,7 +230,7 @@ class MatchController extends Controller
         );
 
         return redirect()
-            ->route('rides.index')
+            ->route('ride-requests.show', $result['ride_request'])
             ->with(
                 'success',
                 $result['replayed']
@@ -354,7 +354,7 @@ class MatchController extends Controller
         );
 
         return redirect()
-            ->route('rides.index')
+            ->route('ride-requests.show', $result['ride_request'])
             ->with(
                 'success',
                 $result['replayed']

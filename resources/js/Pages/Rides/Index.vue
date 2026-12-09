@@ -8,13 +8,14 @@ import WeGoInfoBanner from '@/Components/DesignSystem/WeGoInfoBanner.vue';
 import Modal from '@/Components/Modal.vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { generateIdempotencyKey } from '@/utils/idempotency';
-import { Head, router, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import {
     AlertTriangle,
     Calendar,
     Car,
     Check,
     CheckCheck,
+    ChevronRight,
     Phone,
     Star,
     X,
@@ -246,6 +247,8 @@ function statusBadgeTone(status) {
     switch (status) {
         case 'accepted':
         case 'confirmed':
+        case 'arrived':
+        case 'in_progress':
         case 'completed':
             return 'confirmado';
         case 'pending':
@@ -445,9 +448,16 @@ function statusBadgeTone(status) {
 
                     <!-- Actions -->
                     <div
-                        v-if="req.can_respond || req.can_cancel"
                         class="flex flex-col gap-2 border-t border-line pt-3.5 sm:flex-row"
                     >
+                        <Link
+                            :href="route('ride-requests.show', req.id)"
+                            class="inline-flex min-h-[44px] touch-manipulation items-center justify-center gap-1.5 rounded-xl border border-primary/30 bg-pastel-lavender/60 px-4 py-2 text-sm font-bold text-primary transition hover:bg-pastel-lavender focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                        >
+                            <span>Ver solicitação</span>
+                            <ChevronRight class="h-4 w-4" :stroke-width="2.2" aria-hidden="true" />
+                        </Link>
+
                         <WeGoButton
                             v-if="req.can_respond"
                             variant="accent"
@@ -474,7 +484,7 @@ function statusBadgeTone(status) {
                             v-if="req.can_cancel && !req.can_respond"
                             variant="danger"
                             size="md"
-                            block
+                            class="flex-1"
                             @click="openRequestConfirmModal(req, 'cancel')"
                         >
                             Cancelar combinação
@@ -662,11 +672,18 @@ function statusBadgeTone(status) {
 
                     <!-- Actions -->
                     <div class="flex flex-wrap items-center gap-2 border-t border-line pt-3.5">
+                        <Link
+                            :href="route('ride-trips.show', trip.id)"
+                            class="inline-flex min-h-[44px] min-w-[140px] flex-1 touch-manipulation items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-white shadow-wego-card transition hover:bg-primary-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                        >
+                            <span>Abrir viagem</span>
+                            <ChevronRight class="h-4 w-4" :stroke-width="2.2" aria-hidden="true" />
+                        </Link>
+
                         <WeGoButton
                             v-if="trip.can_confirm && !trip.my_confirmed"
-                            variant="primary"
+                            variant="secondary"
                             size="sm"
-                            class="min-w-[140px] flex-1"
                             @click="tripAction(trip.id, 'confirm')"
                         >
                             <CheckCheck class="h-4 w-4" :stroke-width="2.2" aria-hidden="true" />
