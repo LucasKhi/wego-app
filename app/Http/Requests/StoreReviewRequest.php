@@ -23,6 +23,9 @@ class StoreReviewRequest extends FormRequest
             'ride_trip_id' => ['required', 'integer', 'exists:ride_trips,id'],
             'rating' => ['required', 'integer', 'min:1', 'max:5'],
             'comment' => ['nullable', 'string', 'max:600'],
+            'tags' => ['nullable', 'array', 'max:6'],
+            'tags.*' => ['string', 'max:40'],
+            'redirect_home' => ['nullable', 'boolean'],
         ];
     }
 
@@ -40,6 +43,10 @@ class StoreReviewRequest extends FormRequest
             'rating.max' => 'A nota máxima permitida é 5 estrelas.',
             'comment.string' => 'O comentário deve ser um texto válido.',
             'comment.max' => 'O comentário pode ter no máximo 600 caracteres.',
+            'tags.array' => 'Os destaques da avaliação devem ser enviados em lista.',
+            'tags.max' => 'Selecione no máximo 6 destaques para a avaliação.',
+            'tags.*.string' => 'Cada destaque deve ser um texto válido.',
+            'tags.*.max' => 'Cada destaque pode ter no máximo 40 caracteres.',
         ];
     }
 
@@ -52,6 +59,8 @@ class StoreReviewRequest extends FormRequest
             'ride_trip_id' => 'viagem',
             'rating' => 'avaliação',
             'comment' => 'comentário',
+            'tags' => 'destaques',
+            'tags.*' => 'destaque',
         ];
     }
 }

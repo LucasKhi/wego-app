@@ -1,12 +1,14 @@
 <script setup>
 import Checkbox from '@/Components/Checkbox.vue';
-import GuestLayout from '@/Layouts/GuestLayout.vue';
+import WeGoButton from '@/Components/DesignSystem/WeGoButton.vue';
+import WeGoInfoBanner from '@/Components/DesignSystem/WeGoInfoBanner.vue';
+import WeGoInput from '@/Components/DesignSystem/WeGoInput.vue';
 import InputError from '@/Components/InputError.vue';
-import InputLabel from '@/Components/InputLabel.vue';
 import PasswordInput from '@/Components/PasswordInput.vue';
+import GuestLayout from '@/Layouts/GuestLayout.vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import { LogIn } from 'lucide-vue-next';
 import { computed } from 'vue';
-import { CheckCircle2, AlertCircle, LogIn } from 'lucide-vue-next';
 
 const props = defineProps({
     canResetPassword: {
@@ -41,66 +43,51 @@ const submit = () => {
     <GuestLayout>
         <Head title="Entrar" />
 
-        <div class="mb-6">
-            <h1 class="font-display text-2xl font-extrabold tracking-tight text-ink">
-                Entrar na sua conta
-            </h1>
-            <p class="mt-1 text-sm text-ink-soft">
-                Acesse o WeGo para gerenciar suas rotinas e caronas solidárias.
-            </p>
-        </div>
+        <header class="mb-6 flex items-center gap-3.5">
+            <div
+                class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-pastel-lavender text-primary shadow-sm"
+                aria-hidden="true"
+            >
+                <LogIn class="h-6 w-6" :stroke-width="2" />
+            </div>
 
-        <div
-            v-if="successMessage"
-            role="status"
-            class="mb-4 flex items-start gap-2.5 rounded-wego-input border border-accent/30 bg-accent-tint px-3.5 py-3 text-sm font-medium text-accent-deep"
-        >
-            <CheckCircle2 class="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
-            <span>{{ successMessage }}</span>
-        </div>
+            <h1 class="wego-display">Entrar</h1>
+        </header>
 
-        <div
-            v-if="errorMessage"
-            role="alert"
-            class="mb-4 flex items-start gap-2.5 rounded-wego-input border border-danger/30 bg-danger-tint px-3.5 py-3 text-sm font-medium text-danger"
-        >
-            <AlertCircle class="mt-0.5 h-4 w-4 shrink-0 text-danger" aria-hidden="true" />
-            <span>{{ errorMessage }}</span>
+        <div v-if="successMessage || errorMessage" class="mb-5 space-y-3">
+            <WeGoInfoBanner v-if="successMessage" tone="accent" :description="successMessage" />
+            <WeGoInfoBanner v-if="errorMessage" tone="danger" :description="errorMessage" />
         </div>
 
         <form class="space-y-4" @submit.prevent="submit">
-            <div>
-                <InputLabel for="email" value="E-mail" class="text-ink" />
-
-                <input
-                    id="email"
-                    v-model="form.email"
-                    type="email"
-                    name="email"
-                    required
-                    autofocus
-                    autocomplete="username"
-                    placeholder="voce@exemplo.com.br"
-                    :aria-invalid="form.errors.email ? 'true' : undefined"
-                    class="mt-1.5 block w-full rounded-wego-input border bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-soft/65 shadow-sm transition focus:outline-none focus:ring-2"
-                    :class="
-                        form.errors.email
-                            ? 'border-danger focus:border-danger focus:ring-danger/20'
-                            : 'border-line focus:border-primary focus:ring-primary/20'
-                    "
-                />
-
-                <InputError class="mt-1.5" :message="form.errors.email" />
-            </div>
+            <WeGoInput
+                id="email"
+                v-model="form.email"
+                name="email"
+                type="email"
+                inputmode="email"
+                label="E-mail"
+                placeholder="voce@exemplo.com.br"
+                autocomplete="username"
+                required
+                autofocus
+                :error="form.errors.email"
+            />
 
             <div>
-                <div class="flex items-center justify-between gap-2">
-                    <InputLabel for="password" value="Senha" class="text-ink" />
+                <div class="mb-1.5 flex items-center justify-between gap-2">
+                    <label
+                        for="password"
+                        class="font-body text-wego-label font-semibold text-ink"
+                    >
+                        Senha
+                        <span class="ml-0.5 text-danger" aria-hidden="true">*</span>
+                    </label>
 
                     <Link
                         v-if="canResetPassword"
                         :href="route('password.request')"
-                        class="rounded text-xs font-semibold text-primary underline-offset-2 transition hover:text-primary-deep hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                        class="inline-flex min-h-[36px] items-center rounded-lg px-1.5 font-body text-xs font-semibold text-primary-deep underline-offset-2 transition hover:bg-pastel-lavender hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                     >
                         Esqueci minha senha
                     </Link>
@@ -109,9 +96,8 @@ const submit = () => {
                 <PasswordInput
                     id="password"
                     v-model="form.password"
-                    class="mt-1.5"
                     autocomplete="current-password"
-                    placeholder="Digite sua senha"
+                    placeholder="Sua senha"
                     required
                     :has-error="Boolean(form.errors.password)"
                 />
@@ -119,34 +105,35 @@ const submit = () => {
                 <InputError class="mt-1.5" :message="form.errors.password" />
             </div>
 
-            <div class="pt-0.5">
-                <label class="inline-flex cursor-pointer items-center gap-2.5">
-                    <Checkbox
-                        name="remember"
-                        v-model:checked="form.remember"
-                        class="rounded border-line text-primary focus:ring-primary"
-                    />
-                    <span class="text-sm text-ink-soft">Manter conectado</span>
-                </label>
-            </div>
+            <label class="inline-flex min-h-[44px] cursor-pointer items-center gap-3">
+                <Checkbox
+                    name="remember"
+                    v-model:checked="form.remember"
+                    class="h-5 w-5 rounded-md border-line text-primary focus:ring-primary/40"
+                />
+                <span class="font-body text-sm font-medium text-ink-soft">
+                    Manter conectado
+                </span>
+            </label>
 
-            <button
+            <WeGoButton
                 type="submit"
+                size="lg"
+                block
+                :loading="form.processing"
                 :disabled="form.processing"
-                class="flex w-full items-center justify-center gap-2 rounded-wego-btn bg-primary px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
             >
-                <LogIn class="h-4 w-4" aria-hidden="true" />
                 <span>{{ form.processing ? 'Entrando...' : 'Entrar' }}</span>
-            </button>
+            </WeGoButton>
         </form>
 
-        <div class="mt-6 border-t border-line pt-5 text-center text-sm text-ink-soft">
-            Ainda não tem conta?
+        <div class="mt-6 border-t border-line pt-5 text-center font-body text-sm text-ink-soft">
+            <span>Não tem conta?</span>
             <Link
                 :href="route('register')"
-                class="rounded font-semibold text-primary underline-offset-2 transition hover:text-primary-deep hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                class="ml-1 inline-flex min-h-[44px] items-center rounded-xl px-2 font-semibold text-primary-deep underline-offset-2 transition hover:bg-pastel-lavender hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
             >
-                Criar conta gratuita
+                Criar conta
             </Link>
         </div>
     </GuestLayout>

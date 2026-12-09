@@ -23,7 +23,14 @@ class ReviewReportController extends Controller
             rideTrip: $rideTrip,
             rating: (int) $validated['rating'],
             comment: $validated['comment'] ?? null,
+            tags: $validated['tags'] ?? [],
         );
+
+        if ($request->boolean('redirect_home')) {
+            return redirect()
+                ->route('routines.index')
+                ->with('success', 'Avaliação enviada! Obrigado por fortalecer a comunidade WeGo.');
+        }
 
         return back()->with('success', 'Avaliação registrada. Obrigado por fortalecer a comunidade WeGo!');
     }

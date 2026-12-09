@@ -36,33 +36,6 @@ class RoutineController extends Controller
         ]);
     }
 
-    public function create(Request $request): Response
-    {
-        $user = $request->user();
-
-        return Inertia::render('Routines/Create', [
-            'vehicles' => $user->vehicles()->get(['id', 'model', 'color', 'plate', 'default_seats']),
-            'dayOptions' => DayOfWeek::options(),
-            'routineTypes' => array_map(
-                static fn (RoutineType $type): array => [
-                    'value' => $type->value,
-                    'label' => $type->label(),
-                    'short' => $type->shortLabel(),
-                ],
-                RoutineType::cases()
-            ),
-            'defaultCenter' => [
-                'lat' => -20.3155,
-                'lng' => -40.3128,
-            ],
-            'detourConfig' => [
-                'min' => (float) config('wego.detour.min_km', 0),
-                'max' => (float) config('wego.detour.max_km', 50),
-                'default' => (float) config('wego.detour.default_driver_km', 3),
-            ],
-        ]);
-    }
-
     public function store(StoreRoutineRequest $request): RedirectResponse
     {
         $user = $request->user();
@@ -76,14 +49,22 @@ class RoutineController extends Controller
         $detourRadiusKm = $isDriver
             ? round((float) ($validated['detour_radius_km'] ?? config('wego.detour.default_driver_km', 3)), 2)
             : 0.0;
+        $vehicleId = $isDriver
+            ? ($validated['vehicle_id'] ?? $user->vehicles()->orderBy('id')->value('id'))
+            : null;
+        $womenOnly = $isDriver
+            ? false
+            : ((bool) ($validated['women_only'] ?? false) && $user->canUseWomenOnlyFilter());
 
         $routine = $user->routines()->create([
             ...$validated,
-            'vehicle_id' => $isDriver ? ($validated['vehicle_id'] ?? null) : null,
+            'vehicle_id' => $vehicleId,
+            'time_tolerance_minutes' => $isDriver ? 0 : (int) ($validated['time_tolerance_minutes'] ?? 0),
             'detour_radius_km' => $detourRadiusKm,
             'origin_public_lat' => $masked['lat'],
             'origin_public_lng' => $masked['lng'],
             'is_active' => $validated['is_active'] ?? true,
+            'women_only' => $womenOnly,
         ]);
 
         return redirect()
@@ -100,10 +81,22 @@ class RoutineController extends Controller
         if ($effectiveRole === RoutineType::PASSENGER->value) {
             $validated['detour_radius_km'] = 0.0;
             $validated['vehicle_id'] = null;
-        } elseif (array_key_exists('detour_radius_km', $validated)) {
-            $validated['detour_radius_km'] = $validated['detour_radius_km'] !== null
-                ? round((float) $validated['detour_radius_km'], 2)
-                : (float) ($routine->detour_radius_km ?? config('wego.detour.default_driver_km', 3));
+            if (array_key_exists('women_only', $validated)) {
+                $validated['women_only'] = (bool) $validated['women_only'] && $request->user()->canUseWomenOnlyFilter();
+            }
+        } else {
+            $validated['time_tolerance_minutes'] = 0;
+            $validated['women_only'] = false;
+
+            if (! ($validated['vehicle_id'] ?? $routine->vehicle_id)) {
+                $validated['vehicle_id'] = $request->user()->vehicles()->orderBy('id')->value('id');
+            }
+
+            if (array_key_exists('detour_radius_km', $validated)) {
+                $validated['detour_radius_km'] = $validated['detour_radius_km'] !== null
+                    ? round((float) $validated['detour_radius_km'], 2)
+                    : (float) ($routine->detour_radius_km ?? config('wego.detour.default_driver_km', 3));
+            }
         }
 
         if (isset($validated['origin_lat'], $validated['origin_lng'])) {

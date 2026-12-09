@@ -8,8 +8,10 @@ use App\Enums\RoutineType;
 use App\Enums\TripStatus;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\UpdatePricingSettingRequest;
 use App\Http\Requests\Admin\UpdateUserRoleRequest;
 use App\Models\IncidentReport;
+use App\Models\PricingSetting;
 use App\Models\Review;
 use App\Models\RideRequest;
 use App\Models\RideTrip;
@@ -233,6 +235,7 @@ class AdminDashboardController extends Controller
             'recentTrips' => $recentTrips,
             'recentRequests' => $recentRequests,
             'dayOptions' => DayOfWeek::options(),
+            'pricingSetting' => PricingSetting::current()->toFrontendArray(),
         ]);
     }
 
@@ -268,5 +271,28 @@ class AdminDashboardController extends Controller
         $statusLabel = $routine->is_active ? 'ativada' : 'pausada';
 
         return back()->with('success', "Carona \"{$routine->title}\" {$statusLabel} com sucesso.");
+    }
+
+    public function updatePricing(UpdatePricingSettingRequest $request): RedirectResponse
+    {
+        $validated = $request->validated();
+
+        $busFareBrl = round((float) $validated['bus_fare_brl'], 2);
+        $referenceDistanceKm = round((float) $validated['reference_distance_km'], 3);
+        $serviceFeePercent = round((float) $validated['service_fee_percent'], 2);
+        $minimumContributionBrl = round((float) $validated['minimum_contribution_brl'], 2);
+
+        $baseRatePerKm = PricingSetting::computeBaseRatePerKm($busFareBrl, $referenceDistanceKm);
+
+        PricingSetting::query()->create([
+            'bus_fare_brl' => $busFareBrl,
+            'reference_distance_km' => $referenceDistanceKm,
+            'base_rate_per_km_brl' => $baseRatePerKm,
+            'service_fee_percent' => $serviceFeePercent,
+            'minimum_contribution_brl' => $minimumContributionBrl,
+            'updated_by_user_id' => $request->user()->id,
+        ]);
+
+        return back()->with('success', 'Parâmetros de precificação atualizados para novas simulações e viagens.');
     }
 }

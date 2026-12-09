@@ -1,5 +1,7 @@
 <script setup>
 import DayChips from '@/Components/DayChips.vue';
+import WeGoButton from '@/Components/DesignSystem/WeGoButton.vue';
+import WeGoInfoBanner from '@/Components/DesignSystem/WeGoInfoBanner.vue';
 import LocationMapPicker from '@/Components/Map/LocationMapPicker.vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
@@ -7,13 +9,14 @@ import {
     AlertCircle,
     ArrowLeft,
     Car,
-    Info,
+    Loader2,
+    LocateFixed,
     MapPin,
     Route,
-    Shield,
     Users,
+    X,
 } from 'lucide-vue-next';
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
 const props = defineProps({
     vehicles: {
@@ -42,17 +45,8 @@ const props = defineProps({
     },
 });
 
-const presets = [
-    { label: 'Jardim Camburi, Vitória', lat: -20.2569, lng: -40.2683 },
-    { label: 'Praia da Costa, Vila Velha', lat: -20.3389, lng: -40.2856 },
-    { label: 'Laranjeiras, Serra', lat: -20.1972, lng: -40.2547 },
-    { label: 'UFES — Campus Goiabeiras, Vitória', lat: -20.2764, lng: -40.3042 },
-    { label: 'Enseada do Suá, Vitória', lat: -20.3156, lng: -40.2908 },
-    { label: 'Centro de Vitória', lat: -20.3204, lng: -40.3375 },
-];
-
 const detourShortcuts = [
-    { value: 0, label: '0 km (sem desvio)' },
+    { value: 0, label: '0 km' },
     { value: 2, label: '2 km' },
     { value: 5, label: '5 km' },
     { value: 10, label: '10 km' },
@@ -64,17 +58,60 @@ const detourMax = computed(() => Number(props.detourConfig?.max ?? 50));
 const detourDefault = computed(() => Number(props.detourConfig?.default ?? 3));
 
 const activeMapTarget = ref('origin');
+const userLocation = ref(null); // { lat, lng }
+const locatingUser = ref(false);
+const locationNotice = ref('');
+
+// Autocomplete dropdown state
+const openDropdown = ref(null); // 'origin' | 'destination' | null
+const searchingField = ref(null); // 'origin' | 'destination' | null
+const searchResults = ref([]);
+const searchCompleted = ref(false);
+
+let searchDebounceTimer = null;
+let blurTimer = null;
+let searchAbortController = null;
+let reverseAbortController = null;
+
+function readInitialQueryParams() {
+    if (typeof window === 'undefined') return {};
+    const searchParams = new URLSearchParams(window.location.search);
+
+    const parseCoord = (key, min, max) => {
+        const raw = searchParams.get(key);
+        if (raw === null || raw.trim() === '') return null;
+        const parsed = Number(raw);
+        if (!Number.isFinite(parsed) || parsed < min || parsed > max) return null;
+        return Number(parsed.toFixed(6));
+    };
+
+    const originLat = parseCoord('origin_lat', -90, 90);
+    const originLng = parseCoord('origin_lng', -180, 180);
+    const destLat = parseCoord('destination_lat', -90, 90);
+    const destLng = parseCoord('destination_lng', -180, 180);
+
+    return {
+        origin_label: (searchParams.get('origin_label') || '').trim().slice(0, 180),
+        origin_lat: originLat !== null && originLng !== null ? originLat : null,
+        origin_lng: originLat !== null && originLng !== null ? originLng : null,
+        destination_label: (searchParams.get('destination_label') || '').trim().slice(0, 180),
+        destination_lat: destLat !== null && destLng !== null ? destLat : null,
+        destination_lng: destLat !== null && destLng !== null ? destLng : null,
+    };
+}
+
+const initialQuery = readInitialQueryParams();
 
 const form = useForm({
     title: '',
     role_in_routine: 'passenger',
     vehicle_id: null,
-    origin_label: 'Jardim Camburi, Vitória',
-    origin_lat: -20.2569,
-    origin_lng: -40.2683,
-    destination_label: 'UFES — Campus Goiabeiras, Vitória',
-    destination_lat: -20.2764,
-    destination_lng: -40.3042,
+    origin_label: initialQuery.origin_label || '',
+    origin_lat: initialQuery.origin_lat ?? null,
+    origin_lng: initialQuery.origin_lng ?? null,
+    destination_label: initialQuery.destination_label || '',
+    destination_lat: initialQuery.destination_lat ?? null,
+    destination_lng: initialQuery.destination_lng ?? null,
     days_of_week: ['mon', 'tue', 'wed', 'thu', 'fri'],
     departure_time: '07:15',
     time_tolerance_minutes: 15,
@@ -83,14 +120,34 @@ const form = useForm({
     is_active: true,
 });
 
-const currentLat = computed(() =>
-    activeMapTarget.value === 'origin' ? form.origin_lat : form.destination_lat,
-);
-const currentLng = computed(() =>
-    activeMapTarget.value === 'origin' ? form.origin_lng : form.destination_lng,
+const mapFallbackCenter = computed(() => ({
+    lat: userLocation.value?.lat ?? Number(props.defaultCenter?.lat ?? -20.3155),
+    lng: userLocation.value?.lng ?? Number(props.defaultCenter?.lng ?? -40.3128),
+}));
+
+const originPoint = computed(() =>
+    typeof form.origin_lat === 'number' && typeof form.origin_lng === 'number'
+        ? {
+              lat: form.origin_lat,
+              lng: form.origin_lng,
+              label: form.origin_label || 'Origem',
+          }
+        : null,
 );
 
-const allErrorMessages = computed(() => Object.values(form.errors).filter(Boolean));
+const destinationPoint = computed(() =>
+    typeof form.destination_lat === 'number' && typeof form.destination_lng === 'number'
+        ? {
+              lat: form.destination_lat,
+              lng: form.destination_lng,
+              label: form.destination_label || 'Destino',
+          }
+        : null,
+);
+
+const allErrorMessages = computed(() => [
+    ...new Set(Object.values(form.errors).filter(Boolean)),
+]);
 
 const daysError = computed(() => {
     if (form.errors.days_of_week) return form.errors.days_of_week;
@@ -98,10 +155,22 @@ const daysError = computed(() => {
     return nestedKey ? form.errors[nestedKey] : null;
 });
 
-const originCoordError = computed(() => form.errors.origin_lat || form.errors.origin_lng || null);
-const destinationCoordError = computed(
-    () => form.errors.destination_lat || form.errors.destination_lng || null,
+const originError = computed(
+    () => form.errors.origin_label || form.errors.origin_lat || form.errors.origin_lng || null,
 );
+const destinationError = computed(
+    () =>
+        form.errors.destination_label ||
+        form.errors.destination_lat ||
+        form.errors.destination_lng ||
+        null,
+);
+
+function roleShortTitle(item) {
+    if (item.value === 'driver') return 'Ofereço carona';
+    if (item.value === 'passenger') return 'Procuro carona';
+    return item.label;
+}
 
 function formatKm(value) {
     const num = Number(value ?? 0);
@@ -112,19 +181,353 @@ function formatKm(value) {
     });
 }
 
+function truncateLabel(value, maxLen = 180) {
+    const clean = String(value ?? '').trim();
+    return clean.length > maxLen ? clean.slice(0, maxLen) : clean;
+}
+
+function formatNominatimResult(item, idx) {
+    const addr = item.address ?? {};
+    const road = [addr.road, addr.house_number].filter(Boolean).join(', ');
+    const primaryName =
+        item.name ||
+        addr.amenity ||
+        addr.university ||
+        addr.building ||
+        road ||
+        addr.suburb ||
+        addr.neighbourhood ||
+        (item.display_name ? item.display_name.split(',')[0].trim() : 'Local selecionado');
+
+    const neighbourhood = addr.suburb || addr.neighbourhood || addr.quarter || addr.city_district;
+    const city = addr.city || addr.town || addr.village || addr.municipality;
+    const state = addr.state;
+
+    const subtitleParts = [
+        road && road !== primaryName ? road : null,
+        neighbourhood && neighbourhood !== primaryName ? neighbourhood : null,
+        city && city !== primaryName ? city : null,
+        state && !city ? state : null,
+    ].filter(Boolean);
+
+    const subtitle = subtitleParts.slice(0, 3).join(', ');
+    const fullLabel = truncateLabel(
+        [primaryName, neighbourhood !== primaryName ? neighbourhood : null, city]
+            .filter(Boolean)
+            .join(', ') || item.display_name || primaryName,
+    );
+
+    return {
+        id: `nom-${item.place_id ?? idx}`,
+        title: primaryName,
+        subtitle,
+        fullLabel,
+        lat: Number(Number(item.lat).toFixed(6)),
+        lng: Number(Number(item.lon).toFixed(6)),
+    };
+}
+
+function formatPhotonResult(feature, idx) {
+    const p = feature.properties ?? {};
+    const [lng, lat] = feature.geometry?.coordinates ?? [0, 0];
+    const street = [p.street, p.housenumber].filter(Boolean).join(', ');
+    const title = p.name || street || p.district || p.city || 'Local selecionado';
+    const subtitleParts = [
+        street && street !== title ? street : null,
+        p.district && p.district !== title ? p.district : null,
+        p.city && p.city !== title ? p.city : null,
+        p.state && !p.city ? p.state : null,
+    ].filter(Boolean);
+
+    const fullLabel = truncateLabel(
+        [title, p.district !== title ? p.district : null, p.city].filter(Boolean).join(', ') ||
+            title,
+    );
+
+    return {
+        id: `ph-${p.osm_id ?? idx}`,
+        title,
+        subtitle: subtitleParts.slice(0, 3).join(', '),
+        fullLabel,
+        lat: Number(Number(lat).toFixed(6)),
+        lng: Number(Number(lng).toFixed(6)),
+    };
+}
+
+async function queryPlaces(query, signal) {
+    const bias = mapFallbackCenter.value;
+    const delta = 0.45;
+    const viewbox = `${bias.lng - delta},${bias.lat + delta},${bias.lng + delta},${bias.lat - delta}`;
+
+    // Primary: OpenStreetMap Nominatim
+    try {
+        const nomUrl =
+            `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=5` +
+            `&countrycodes=br&accept-language=pt-BR&viewbox=${encodeURIComponent(viewbox)}` +
+            `&q=${encodeURIComponent(query)}`;
+
+        const response = await fetch(nomUrl, {
+            signal,
+            headers: { Accept: 'application/json' },
+        });
+
+        if (response.ok) {
+            const data = await response.json();
+            if (Array.isArray(data) && data.length > 0) {
+                return data.map(formatNominatimResult);
+            }
+        }
+    } catch (error) {
+        if (error?.name === 'AbortError') throw error;
+    }
+
+    // Fallback: Photon / OSM
+    const photonUrl =
+        `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=5` +
+        `&lat=${bias.lat}&lon=${bias.lng}`;
+
+    const fallbackRes = await fetch(photonUrl, {
+        signal,
+        headers: { Accept: 'application/json' },
+    });
+
+    if (!fallbackRes.ok) {
+        return [];
+    }
+
+    const fallbackData = await fallbackRes.json();
+    const features = Array.isArray(fallbackData?.features) ? fallbackData.features : [];
+    return features.map(formatPhotonResult);
+}
+
+async function reverseGeocode(lat, lng) {
+    if (reverseAbortController) {
+        reverseAbortController.abort();
+    }
+    reverseAbortController = new AbortController();
+
+    try {
+        const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&accept-language=pt-BR`;
+        const response = await fetch(url, {
+            signal: reverseAbortController.signal,
+            headers: { Accept: 'application/json' },
+        });
+        if (!response.ok) return null;
+        const data = await response.json();
+        if (!data || data.error) return null;
+        return formatNominatimResult(data, 0).fullLabel;
+    } catch {
+        return null;
+    }
+}
+
+function handleAddressInput(target) {
+    activeMapTarget.value = target;
+    locationNotice.value = '';
+
+    // Invalidate previous coordinates immediately when user edits text manually
+    if (target === 'origin') {
+        form.origin_lat = null;
+        form.origin_lng = null;
+        form.clearErrors('origin_label', 'origin_lat', 'origin_lng');
+    } else {
+        form.destination_lat = null;
+        form.destination_lng = null;
+        form.clearErrors('destination_label', 'destination_lat', 'destination_lng');
+    }
+
+    const query = (target === 'origin' ? form.origin_label : form.destination_label).trim();
+
+    if (searchDebounceTimer) {
+        clearTimeout(searchDebounceTimer);
+        searchDebounceTimer = null;
+    }
+    if (searchAbortController) {
+        searchAbortController.abort();
+        searchAbortController = null;
+    }
+
+    if (query.length < 3) {
+        openDropdown.value = null;
+        searchingField.value = null;
+        searchResults.value = [];
+        searchCompleted.value = false;
+        return;
+    }
+
+    openDropdown.value = target;
+    searchingField.value = target;
+    searchCompleted.value = false;
+
+    searchDebounceTimer = setTimeout(async () => {
+        searchAbortController = new AbortController();
+        try {
+            const results = await queryPlaces(query, searchAbortController.signal);
+            searchResults.value = results;
+            searchCompleted.value = true;
+        } catch (error) {
+            if (error?.name !== 'AbortError') {
+                searchResults.value = [];
+                searchCompleted.value = true;
+            }
+        } finally {
+            if (searchingField.value === target) {
+                searchingField.value = null;
+            }
+        }
+    }, 380);
+}
+
+function selectSuggestion(target, suggestion) {
+    if (target === 'origin') {
+        form.origin_label = suggestion.fullLabel;
+        form.origin_lat = suggestion.lat;
+        form.origin_lng = suggestion.lng;
+        form.clearErrors('origin_label', 'origin_lat', 'origin_lng');
+        if (!destinationPoint.value) {
+            activeMapTarget.value = 'destination';
+        }
+    } else {
+        form.destination_label = suggestion.fullLabel;
+        form.destination_lat = suggestion.lat;
+        form.destination_lng = suggestion.lng;
+        form.clearErrors('destination_label', 'destination_lat', 'destination_lng');
+    }
+
+    closeDropdown();
+}
+
+function clearField(target) {
+    activeMapTarget.value = target;
+    if (target === 'origin') {
+        form.origin_label = '';
+        form.origin_lat = null;
+        form.origin_lng = null;
+        locationNotice.value = '';
+    } else {
+        form.destination_label = '';
+        form.destination_lat = null;
+        form.destination_lng = null;
+    }
+    closeDropdown();
+}
+
+function closeDropdown() {
+    if (blurTimer) {
+        clearTimeout(blurTimer);
+        blurTimer = null;
+    }
+    openDropdown.value = null;
+    searchingField.value = null;
+    searchResults.value = [];
+    searchCompleted.value = false;
+}
+
+function onInputFocus(target) {
+    if (blurTimer) {
+        clearTimeout(blurTimer);
+        blurTimer = null;
+    }
+    activeMapTarget.value = target;
+}
+
+function onInputBlur(target) {
+    if (blurTimer) {
+        clearTimeout(blurTimer);
+    }
+    blurTimer = setTimeout(() => {
+        blurTimer = null;
+        if (openDropdown.value === target) {
+            closeDropdown();
+        }
+    }, 150);
+}
+
+async function onMapPick({ lat, lng, target }) {
+    const resolvedTarget = target || activeMapTarget.value;
+    activeMapTarget.value = resolvedTarget;
+    closeDropdown();
+    locationNotice.value = '';
+
+    if (resolvedTarget === 'origin') {
+        form.origin_lat = lat;
+        form.origin_lng = lng;
+        form.clearErrors('origin_label', 'origin_lat', 'origin_lng');
+    } else {
+        form.destination_lat = lat;
+        form.destination_lng = lng;
+        form.clearErrors('destination_label', 'destination_lat', 'destination_lng');
+    }
+
+    const address = await reverseGeocode(lat, lng);
+    if (address) {
+        if (resolvedTarget === 'origin') {
+            form.origin_label = address;
+        } else {
+            form.destination_label = address;
+        }
+    } else if (resolvedTarget === 'origin' && !form.origin_label) {
+        form.origin_label = 'Ponto escolhido no mapa';
+    } else if (resolvedTarget === 'destination' && !form.destination_label) {
+        form.destination_label = 'Destino escolhido no mapa';
+    }
+}
+
+async function applyDeviceOrigin(lat, lng) {
+    activeMapTarget.value = 'origin';
+    form.origin_lat = lat;
+    form.origin_lng = lng;
+    form.clearErrors('origin_label', 'origin_lat', 'origin_lng');
+    closeDropdown();
+
+    const address = await reverseGeocode(lat, lng);
+    form.origin_label = address || 'Minha localização atual';
+}
+
+function useCurrentLocation() {
+    locationNotice.value = '';
+
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+        locationNotice.value = 'Localização indisponível neste aparelho.';
+        return;
+    }
+
+    locatingUser.value = true;
+    navigator.geolocation.getCurrentPosition(
+        async (position) => {
+            const lat = Number(position.coords.latitude.toFixed(6));
+            const lng = Number(position.coords.longitude.toFixed(6));
+            userLocation.value = { lat, lng };
+            await applyDeviceOrigin(lat, lng);
+            locatingUser.value = false;
+        },
+        () => {
+            locatingUser.value = false;
+            locationNotice.value = 'Não foi possível obter sua localização. Busque ou toque no mapa.';
+        },
+        {
+            enableHighAccuracy: true,
+            timeout: 8000,
+            maximumAge: 30000,
+        },
+    );
+}
+
 function selectRole(roleValue) {
     form.role_in_routine = roleValue;
     if (roleValue === 'driver') {
         const defaultSeats = props.vehicles[0]?.default_seats ?? 3;
         form.seats = Math.min(6, Math.max(1, defaultSeats));
         form.vehicle_id = form.vehicle_id ?? props.vehicles[0]?.id ?? null;
+        form.time_tolerance_minutes = 0;
         form.detour_radius_km = detourDefault.value;
     } else {
         form.seats = 1;
         form.vehicle_id = null;
+        form.time_tolerance_minutes = Number(form.time_tolerance_minutes) > 0 ? form.time_tolerance_minutes : 15;
         form.detour_radius_km = 0;
     }
-    form.clearErrors('detour_radius_km', 'vehicle_id', 'seats');
+    form.clearErrors('detour_radius_km', 'time_tolerance_minutes', 'vehicle_id', 'seats');
 }
 
 function setDetourShortcut(km) {
@@ -132,187 +535,189 @@ function setDetourShortcut(km) {
     form.clearErrors('detour_radius_km');
 }
 
-function applyPreset(preset) {
-    if (activeMapTarget.value === 'origin') {
-        form.origin_label = preset.label;
-        form.origin_lat = preset.lat;
-        form.origin_lng = preset.lng;
-    } else {
-        form.destination_label = preset.label;
-        form.destination_lat = preset.lat;
-        form.destination_lng = preset.lng;
-    }
-}
-
-function onMapPick({ lat, lng }) {
-    if (activeMapTarget.value === 'origin') {
-        form.origin_lat = lat;
-        form.origin_lng = lng;
-    } else {
-        form.destination_lat = lat;
-        form.destination_lng = lng;
-    }
-}
-
 function submit() {
+    closeDropdown();
+
+    let missingCoordinates = false;
+    form.clearErrors('origin_lat', 'origin_lng', 'destination_lat', 'destination_lng');
+
+    if (!originPoint.value) {
+        form.setError('origin_lat', 'Selecione a origem na lista ou toque no mapa.');
+        missingCoordinates = true;
+    }
+
+    if (!destinationPoint.value) {
+        form.setError('destination_lat', 'Selecione o destino na lista ou toque no mapa.');
+        missingCoordinates = true;
+    }
+
+    if (missingCoordinates) {
+        return;
+    }
+
     form.post(route('routines.store'), {
         preserveScroll: true,
     });
 }
+
+onMounted(() => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return;
+
+    navigator.geolocation.getCurrentPosition(
+        (position) => {
+            userLocation.value = {
+                lat: Number(position.coords.latitude.toFixed(6)),
+                lng: Number(position.coords.longitude.toFixed(6)),
+            };
+        },
+        () => {
+            // Silently fall back to defaultCenter if permission denied or unavailable
+        },
+        {
+            enableHighAccuracy: true,
+            timeout: 8000,
+            maximumAge: 60000,
+        },
+    );
+});
+
+onBeforeUnmount(() => {
+    if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+    if (blurTimer) clearTimeout(blurTimer);
+    if (searchAbortController) searchAbortController.abort();
+    if (reverseAbortController) reverseAbortController.abort();
+});
 </script>
 
 <template>
-    <Head title="Nova Rotina" />
+    <Head title="Nova rotina" />
 
     <AuthenticatedLayout>
-        <div class="mb-5 flex items-center gap-3">
+        <header class="mb-5 flex items-center gap-3">
             <Link
                 :href="route('routines.index')"
-                aria-label="Voltar para Minhas Rotinas"
-                class="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:border-teal-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
+                aria-label="Voltar para Minhas rotinas"
+                class="wego-glass-pill inline-flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center rounded-xl text-ink transition hover:border-primary/40 hover:text-primary-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
             >
-                <ArrowLeft class="h-4 w-4" />
+                <ArrowLeft class="h-5 w-5" :stroke-width="2" aria-hidden="true" />
             </Link>
-            <div>
-                <h1 class="text-xl font-bold tracking-tight text-slate-900">
-                    Criar Rotina Recorrente
-                </h1>
-                <p class="text-xs text-slate-600">
-                    Defina papel, trajeto, dias da semana, janela de horário e desvio aceito.
-                </p>
-            </div>
-        </div>
+            <h1 class="wego-display">Nova rotina</h1>
+        </header>
 
-        <!-- Global Validation Summary -->
-        <div
+        <WeGoInfoBanner
             v-if="allErrorMessages.length > 0"
-            role="alert"
-            class="mb-4 flex items-start gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-900 shadow-sm"
+            tone="danger"
+            title="Revise os campos destacados"
+            class="mb-5"
         >
-            <AlertCircle class="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
-            <div class="space-y-1">
-                <p class="font-bold text-rose-900">
-                    Revise os campos destacados antes de salvar:
-                </p>
-                <ul class="list-disc space-y-0.5 pl-4 text-rose-800">
-                    <li v-for="(message, index) in allErrorMessages" :key="index">
-                        {{ message }}
-                    </li>
-                </ul>
-            </div>
-        </div>
+            <ul class="mt-1 list-disc space-y-0.5 pl-4 text-xs font-medium text-ink">
+                <li v-for="(message, index) in allErrorMessages" :key="index">
+                    {{ message }}
+                </li>
+            </ul>
+        </WeGoInfoBanner>
 
         <form @submit.prevent="submit" class="space-y-4" novalidate>
-            <!-- Step 1: Role Selector & Title -->
-            <section class="rounded-3xl border border-slate-200/90 bg-white p-4 shadow-sm sm:p-5">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <label class="block text-xs font-bold uppercase tracking-wide text-slate-600">
-                        1. Como você vai nesse trajeto?
-                    </label>
-                    <span
-                        class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600"
-                    >
-                        <Info class="h-3 w-3 text-teal-700" />
-                        Você pode criar rotinas nos dois papéis
-                    </span>
-                </div>
+            <!-- Card 1: Role + Title -->
+            <section class="wego-card-calm space-y-4 p-4 sm:p-5">
+                <h2 class="wego-title">Como você vai?</h2>
 
-                <div class="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div class="grid grid-cols-2 gap-3">
                     <button
                         v-for="item in routineTypes"
                         :key="item.value"
                         type="button"
                         @click="selectRole(item.value)"
                         :aria-pressed="form.role_in_routine === item.value"
-                        class="flex flex-col items-start gap-1.5 rounded-2xl border p-3.5 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
+                        class="flex min-h-[108px] min-w-0 touch-manipulation flex-col items-center justify-center gap-2.5 rounded-wego-card border p-4 text-center transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas active:scale-[0.985]"
                         :class="
                             form.role_in_routine === item.value
-                                ? 'border-teal-600 bg-teal-50/90 ring-2 ring-teal-200'
-                                : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
+                                ? item.value === 'driver'
+                                    ? 'border-primary bg-pastel-lavender ring-2 ring-primary/20'
+                                    : 'border-sky-ink bg-pastel-sky ring-2 ring-sky-ink/20'
+                                : 'border-line bg-white hover:border-primary/35 hover:bg-surface'
                         "
                     >
-                        <div class="flex w-full items-center justify-between">
-                            <span
-                                class="flex h-9 w-9 items-center justify-center rounded-xl"
-                                :class="
-                                    form.role_in_routine === item.value
-                                        ? 'bg-teal-700 text-white'
-                                        : 'bg-slate-100 text-slate-500'
-                                "
-                            >
-                                <Car v-if="item.value === 'driver'" class="h-5 w-5" />
-                                <Users v-else class="h-5 w-5" />
-                            </span>
-                            <span
-                                v-if="form.role_in_routine === item.value"
-                                class="rounded-full bg-teal-700 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white"
-                            >
-                                Selecionado
-                            </span>
-                        </div>
-                        <span class="text-sm font-bold text-slate-900">{{ item.label }}</span>
-                        <span class="text-xs leading-relaxed text-slate-600">
-                            {{
-                                item.value === 'driver'
-                                    ? 'Compartilhe vagas do seu carro e defina o raio máximo de desvio.'
-                                    : 'Encontre motoristas compatíveis próximos da sua origem e destino.'
-                            }}
+                        <span
+                            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border shadow-sm"
+                            :class="
+                                form.role_in_routine === item.value
+                                    ? item.value === 'driver'
+                                        ? 'border-primary bg-primary text-white'
+                                        : 'border-sky-ink bg-sky-ink text-white'
+                                    : 'border-line bg-surface text-ink-soft'
+                            "
+                            aria-hidden="true"
+                        >
+                            <Car
+                                v-if="item.value === 'driver'"
+                                class="h-6 w-6"
+                                :stroke-width="2"
+                            />
+                            <Users v-else class="h-6 w-6" :stroke-width="2" />
+                        </span>
+                        <span class="font-display text-sm font-extrabold text-ink sm:text-base">
+                            {{ roleShortTitle(item) }}
                         </span>
                     </button>
                 </div>
+
                 <p
                     v-if="form.errors.role_in_routine"
                     role="alert"
-                    class="mt-2 flex items-center gap-1 text-xs font-medium text-rose-700"
+                    class="flex items-center gap-1.5 text-xs font-semibold text-danger"
                 >
-                    <AlertCircle class="h-3.5 w-3.5 shrink-0" />
+                    <AlertCircle class="h-4 w-4 shrink-0" aria-hidden="true" />
                     {{ form.errors.role_in_routine }}
                 </p>
 
-                <div class="mt-4">
-                    <label for="title" class="block text-xs font-semibold text-slate-800">
-                        Nome da rotina <span class="text-rose-600">*</span>
-                    </label>
+                <div>
+                    <label for="title" class="wego-label block">Nome da rotina</label>
                     <input
                         id="title"
                         v-model="form.title"
                         type="text"
-                        placeholder="Ex.: Jardim Camburi → UFES Manhã"
+                        autocomplete="off"
+                        placeholder="Ex.: Casa → Trabalho"
                         :aria-invalid="Boolean(form.errors.title)"
-                        class="mt-1.5 w-full rounded-2xl text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-teal-600 focus:ring-teal-600"
+                        class="mt-1.5 min-h-[48px] w-full rounded-wego-input border px-4 text-base text-ink placeholder:text-ink-soft/70 transition focus:bg-wego-bg focus:outline-none focus:ring-2"
                         :class="
                             form.errors.title
-                                ? 'border-rose-400 bg-rose-50/40'
-                                : 'border-slate-300 bg-white'
+                                ? 'border-danger bg-pastel-rose/40 focus:border-danger focus:ring-danger/20'
+                                : 'border-line bg-surface focus:border-primary focus:ring-primary/20'
                         "
                         required
                     />
                     <p
                         v-if="form.errors.title"
                         role="alert"
-                        class="mt-1.5 flex items-center gap-1 text-xs font-medium text-rose-700"
+                        class="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-danger"
                     >
-                        <AlertCircle class="h-3.5 w-3.5 shrink-0" />
+                        <AlertCircle class="h-4 w-4 shrink-0" aria-hidden="true" />
                         {{ form.errors.title }}
                     </p>
                 </div>
             </section>
 
-            <!-- Step 2: Map & Points -->
-            <section class="rounded-3xl border border-slate-200/90 bg-white p-4 shadow-sm sm:p-5">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <span class="text-xs font-bold uppercase tracking-wide text-slate-600">
-                        2. Pontos no mapa (OpenStreetMap)
-                    </span>
-                    <div class="inline-flex rounded-xl bg-slate-100 p-0.5 text-xs font-semibold">
+            <!-- Card 2: Uber/99Pop Free-Text Search + Live Route Map -->
+            <section class="wego-card-calm space-y-4 p-4 sm:p-5">
+                <div class="flex flex-wrap items-center justify-between gap-2.5">
+                    <h2 class="wego-title">Trajeto</h2>
+
+                    <div
+                        role="group"
+                        aria-label="Ponto ativo no mapa"
+                        class="wego-glass-pill inline-grid grid-cols-2 gap-1 rounded-xl p-1"
+                    >
                         <button
                             type="button"
                             @click="activeMapTarget = 'origin'"
-                            class="rounded-lg px-3 py-1.5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+                            :aria-pressed="activeMapTarget === 'origin'"
+                            class="min-h-[44px] touch-manipulation rounded-lg px-4 text-sm font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                             :class="
                                 activeMapTarget === 'origin'
-                                    ? 'bg-teal-700 text-white shadow-sm'
-                                    : 'text-slate-700 hover:text-slate-900'
+                                    ? 'bg-primary text-white shadow-wego-card'
+                                    : 'text-ink-soft hover:bg-pastel-lavender/60 hover:text-ink'
                             "
                         >
                             Origem
@@ -320,11 +725,12 @@ function submit() {
                         <button
                             type="button"
                             @click="activeMapTarget = 'destination'"
-                            class="rounded-lg px-3 py-1.5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
+                            :aria-pressed="activeMapTarget === 'destination'"
+                            class="min-h-[44px] touch-manipulation rounded-lg px-4 text-sm font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-deep/50"
                             :class="
                                 activeMapTarget === 'destination'
-                                    ? 'bg-sky-700 text-white shadow-sm'
-                                    : 'text-slate-700 hover:text-slate-900'
+                                    ? 'bg-accent-deep text-white shadow-wego-card'
+                                    : 'text-ink-soft hover:bg-pastel-sage/70 hover:text-ink'
                             "
                         >
                             Destino
@@ -332,312 +738,487 @@ function submit() {
                     </div>
                 </div>
 
-                <!-- Quick presets for Grande Vitória -->
-                <div class="mt-3 flex flex-wrap gap-1.5">
-                    <button
-                        v-for="preset in presets"
-                        :key="preset.label"
-                        type="button"
-                        @click="applyPreset(preset)"
-                        class="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-700 transition hover:border-teal-400 hover:bg-teal-50 hover:text-teal-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
-                    >
-                        <MapPin class="h-3 w-3 text-teal-700" />
-                        {{ preset.label.split(',')[0] }}
-                    </button>
-                </div>
-
-                <div class="mt-3">
-                    <LocationMapPicker
-                        :lat="currentLat"
-                        :lng="currentLng"
-                        :marker-color="activeMapTarget === 'origin' ? '#0F766E' : '#0369A1'"
-                        :marker-label="activeMapTarget === 'origin' ? 'Sua origem' : 'Seu destino'"
-                        :privacy-circle-center="
-                            activeMapTarget === 'origin'
-                                ? { lat: form.origin_lat, lng: form.origin_lng, radiusMeters: 350 }
-                                : null
-                        "
-                        @pick="onMapPick"
-                    />
-                </div>
-
-                <div class="mt-4 grid grid-cols-1 gap-3.5 md:grid-cols-2">
-                    <div>
-                        <label for="origin_label" class="block text-xs font-semibold text-slate-800">
-                            Referência de origem <span class="text-rose-600">*</span>
-                        </label>
-                        <input
-                            id="origin_label"
-                            v-model="form.origin_label"
-                            type="text"
-                            :aria-invalid="Boolean(form.errors.origin_label)"
-                            class="mt-1.5 w-full rounded-2xl text-sm text-slate-900 transition focus:border-teal-600 focus:ring-teal-600"
-                            :class="
-                                form.errors.origin_label
-                                    ? 'border-rose-400 bg-rose-50/40'
-                                    : 'border-slate-300 bg-white'
-                            "
-                            required
-                        />
-                        <p class="mt-1 text-[11px] text-slate-500">
-                            Coordenadas: {{ Number(form.origin_lat).toFixed(4) }},
-                            {{ Number(form.origin_lng).toFixed(4) }}
-                        </p>
-                        <p
-                            v-if="form.errors.origin_label"
-                            role="alert"
-                            class="mt-1 flex items-center gap-1 text-xs font-medium text-rose-700"
-                        >
-                            <AlertCircle class="h-3.5 w-3.5 shrink-0" />
-                            {{ form.errors.origin_label }}
-                        </p>
-                        <p
-                            v-if="originCoordError"
-                            role="alert"
-                            class="mt-1 flex items-center gap-1 text-xs font-medium text-rose-700"
-                        >
-                            <AlertCircle class="h-3.5 w-3.5 shrink-0" />
-                            {{ originCoordError }}
-                        </p>
+                <!-- Connected Origin -> Destination Free-Search Inputs -->
+                <div class="flex gap-3">
+                    <div class="flex flex-col items-center py-4" aria-hidden="true">
+                        <span class="h-3 w-3 rounded-full bg-primary ring-4 ring-pastel-lavender" />
+                        <span class="my-1.5 w-0.5 flex-1 rounded-full bg-line" />
+                        <span class="h-3 w-3 rounded-[3px] bg-accent ring-4 ring-pastel-sage" />
                     </div>
 
-                    <div>
-                        <label
-                            for="destination_label"
-                            class="block text-xs font-semibold text-slate-800"
-                        >
-                            Destino <span class="text-rose-600">*</span>
-                        </label>
-                        <input
-                            id="destination_label"
-                            v-model="form.destination_label"
-                            type="text"
-                            :aria-invalid="Boolean(form.errors.destination_label)"
-                            class="mt-1.5 w-full rounded-2xl text-sm text-slate-900 transition focus:border-teal-600 focus:ring-teal-600"
-                            :class="
-                                form.errors.destination_label
-                                    ? 'border-rose-400 bg-rose-50/40'
-                                    : 'border-slate-300 bg-white'
-                            "
-                            required
-                        />
-                        <p class="mt-1 text-[11px] text-slate-500">
-                            Coordenadas: {{ Number(form.destination_lat).toFixed(4) }},
-                            {{ Number(form.destination_lng).toFixed(4) }}
-                        </p>
-                        <p
-                            v-if="form.errors.destination_label"
-                            role="alert"
-                            class="mt-1 flex items-center gap-1 text-xs font-medium text-rose-700"
-                        >
-                            <AlertCircle class="h-3.5 w-3.5 shrink-0" />
-                            {{ form.errors.destination_label }}
-                        </p>
-                        <p
-                            v-if="destinationCoordError"
-                            role="alert"
-                            class="mt-1 flex items-center gap-1 text-xs font-medium text-rose-700"
-                        >
-                            <AlertCircle class="h-3.5 w-3.5 shrink-0" />
-                            {{ destinationCoordError }}
-                        </p>
+                    <div class="min-w-0 flex-1 space-y-3">
+                        <!-- Origin Autocomplete Input -->
+                        <div class="relative">
+                            <label for="origin_label" class="sr-only">De onde você sai?</label>
+                            <div class="flex items-center gap-2">
+                                <div class="relative min-w-0 flex-1">
+                                    <input
+                                        id="origin_label"
+                                        v-model="form.origin_label"
+                                        type="text"
+                                        autocomplete="off"
+                                        placeholder="De onde você sai?"
+                                        :aria-invalid="Boolean(originError)"
+                                        :aria-expanded="openDropdown === 'origin'"
+                                        aria-autocomplete="list"
+                                        class="min-h-[48px] w-full rounded-wego-input border pl-4 pr-12 text-base text-ink placeholder:text-ink-soft/70 transition focus:bg-wego-bg focus:outline-none focus:ring-2"
+                                        :class="
+                                            originError
+                                                ? 'border-danger bg-pastel-rose/40 focus:border-danger focus:ring-danger/20'
+                                                : 'border-line bg-surface focus:border-primary focus:ring-primary/20'
+                                        "
+                                        @input="handleAddressInput('origin')"
+                                        @focus="onInputFocus('origin')"
+                                        @blur="onInputBlur('origin')"
+                                        @keydown.escape="closeDropdown"
+                                        required
+                                    />
+                                    <button
+                                        v-if="form.origin_label"
+                                        type="button"
+                                        aria-label="Limpar origem"
+                                        class="absolute right-0.5 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 touch-manipulation items-center justify-center rounded-xl text-ink-soft transition hover:bg-pastel-lavender hover:text-primary-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                                        @mousedown.prevent
+                                        @click="clearField('origin')"
+                                    >
+                                        <X class="h-4 w-4" :stroke-width="2" aria-hidden="true" />
+                                    </button>
+                                </div>
+
+                                <button
+                                    type="button"
+                                    @click="useCurrentLocation"
+                                    :disabled="locatingUser"
+                                    aria-label="Usar minha localização"
+                                    title="Usar minha localização"
+                                    class="inline-flex h-12 w-12 shrink-0 touch-manipulation items-center justify-center rounded-wego-input border border-primary/25 bg-pastel-lavender text-primary transition hover:border-primary hover:bg-primary hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:opacity-65"
+                                >
+                                    <Loader2
+                                        v-if="locatingUser"
+                                        class="h-5 w-5 animate-spin"
+                                        :stroke-width="2"
+                                        aria-hidden="true"
+                                    />
+                                    <LocateFixed
+                                        v-else
+                                        class="h-5 w-5"
+                                        :stroke-width="2"
+                                        aria-hidden="true"
+                                    />
+                                </button>
+                            </div>
+
+                            <!-- Origin Suggestions Dropdown -->
+                            <div
+                                v-if="openDropdown === 'origin'"
+                                role="listbox"
+                                aria-label="Sugestões de origem"
+                                class="wego-glass-surface absolute left-0 right-0 top-[calc(100%+6px)] z-30 max-h-64 overflow-y-auto rounded-wego-card p-1.5 shadow-wego-dock"
+                            >
+                                <div
+                                    v-if="searchingField === 'origin'"
+                                    class="flex min-h-[48px] items-center gap-2.5 px-3.5 py-2 text-sm font-medium text-ink-soft"
+                                >
+                                    <Loader2 class="h-4 w-4 animate-spin text-primary" aria-hidden="true" />
+                                    <span>Buscando...</span>
+                                </div>
+
+                                <template v-else-if="searchResults.length > 0">
+                                    <button
+                                        v-for="item in searchResults"
+                                        :key="item.id"
+                                        type="button"
+                                        role="option"
+                                        class="flex min-h-[48px] w-full touch-manipulation items-start gap-2.5 rounded-xl px-3 py-2.5 text-left transition hover:bg-pastel-lavender/80 focus:bg-pastel-lavender focus:outline-none"
+                                        @mousedown.prevent
+                                        @click="selectSuggestion('origin', item)"
+                                    >
+                                        <MapPin
+                                            class="mt-0.5 h-4 w-4 shrink-0 text-primary"
+                                            :stroke-width="2"
+                                            aria-hidden="true"
+                                        />
+                                        <span class="min-w-0 flex-1">
+                                            <span class="block truncate text-sm font-semibold text-ink">
+                                                {{ item.title }}
+                                            </span>
+                                            <span
+                                                v-if="item.subtitle"
+                                                class="block truncate text-xs text-ink-soft"
+                                            >
+                                                {{ item.subtitle }}
+                                            </span>
+                                        </span>
+                                    </button>
+                                </template>
+
+                                <p
+                                    v-else-if="searchCompleted"
+                                    class="flex min-h-[48px] items-center px-3.5 py-2 text-sm text-ink-soft"
+                                >
+                                    Nenhum local encontrado.
+                                </p>
+                            </div>
+
+                            <p
+                                v-if="locationNotice"
+                                role="status"
+                                class="mt-1.5 text-xs font-medium text-ink-soft"
+                            >
+                                {{ locationNotice }}
+                            </p>
+                            <p
+                                v-if="originError"
+                                role="alert"
+                                class="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-danger"
+                            >
+                                <AlertCircle class="h-4 w-4 shrink-0" aria-hidden="true" />
+                                {{ originError }}
+                            </p>
+                        </div>
+
+                        <!-- Destination Autocomplete Input -->
+                        <div class="relative">
+                            <label for="destination_label" class="sr-only">Para onde você vai?</label>
+                            <div class="relative">
+                                <input
+                                    id="destination_label"
+                                    v-model="form.destination_label"
+                                    type="text"
+                                    autocomplete="off"
+                                    placeholder="Para onde você vai?"
+                                    :aria-invalid="Boolean(destinationError)"
+                                    :aria-expanded="openDropdown === 'destination'"
+                                    aria-autocomplete="list"
+                                    class="min-h-[48px] w-full rounded-wego-input border pl-4 pr-12 text-base text-ink placeholder:text-ink-soft/70 transition focus:bg-wego-bg focus:outline-none focus:ring-2"
+                                    :class="
+                                        destinationError
+                                            ? 'border-danger bg-pastel-rose/40 focus:border-danger focus:ring-danger/20'
+                                            : 'border-line bg-surface focus:border-accent-deep focus:ring-accent-deep/20'
+                                    "
+                                    @input="handleAddressInput('destination')"
+                                    @focus="onInputFocus('destination')"
+                                    @blur="onInputBlur('destination')"
+                                    @keydown.escape="closeDropdown"
+                                    required
+                                />
+                                <button
+                                    v-if="form.destination_label"
+                                    type="button"
+                                    aria-label="Limpar destino"
+                                    class="absolute right-0.5 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 touch-manipulation items-center justify-center rounded-xl text-ink-soft transition hover:bg-pastel-sage hover:text-accent-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-deep/50"
+                                    @mousedown.prevent
+                                    @click="clearField('destination')"
+                                >
+                                    <X class="h-4 w-4" :stroke-width="2" aria-hidden="true" />
+                                </button>
+                            </div>
+
+                            <!-- Destination Suggestions Dropdown -->
+                            <div
+                                v-if="openDropdown === 'destination'"
+                                role="listbox"
+                                aria-label="Sugestões de destino"
+                                class="wego-glass-surface absolute left-0 right-0 top-[calc(100%+6px)] z-30 max-h-64 overflow-y-auto rounded-wego-card p-1.5 shadow-wego-dock"
+                            >
+                                <div
+                                    v-if="searchingField === 'destination'"
+                                    class="flex min-h-[48px] items-center gap-2.5 px-3.5 py-2 text-sm font-medium text-ink-soft"
+                                >
+                                    <Loader2
+                                        class="h-4 w-4 animate-spin text-accent-deep"
+                                        aria-hidden="true"
+                                    />
+                                    <span>Buscando...</span>
+                                </div>
+
+                                <template v-else-if="searchResults.length > 0">
+                                    <button
+                                        v-for="item in searchResults"
+                                        :key="item.id"
+                                        type="button"
+                                        role="option"
+                                        class="flex min-h-[48px] w-full touch-manipulation items-start gap-2.5 rounded-xl px-3 py-2.5 text-left transition hover:bg-pastel-sage/80 focus:bg-pastel-sage focus:outline-none"
+                                        @mousedown.prevent
+                                        @click="selectSuggestion('destination', item)"
+                                    >
+                                        <MapPin
+                                            class="mt-0.5 h-4 w-4 shrink-0 text-accent-deep"
+                                            :stroke-width="2"
+                                            aria-hidden="true"
+                                        />
+                                        <span class="min-w-0 flex-1">
+                                            <span class="block truncate text-sm font-semibold text-ink">
+                                                {{ item.title }}
+                                            </span>
+                                            <span
+                                                v-if="item.subtitle"
+                                                class="block truncate text-xs text-ink-soft"
+                                            >
+                                                {{ item.subtitle }}
+                                            </span>
+                                        </span>
+                                    </button>
+                                </template>
+
+                                <p
+                                    v-else-if="searchCompleted"
+                                    class="flex min-h-[48px] items-center px-3.5 py-2 text-sm text-ink-soft"
+                                >
+                                    Nenhum local encontrado.
+                                </p>
+                            </div>
+
+                            <p
+                                v-if="destinationError"
+                                role="alert"
+                                class="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-danger"
+                            >
+                                <AlertCircle class="h-4 w-4 shrink-0" aria-hidden="true" />
+                                {{ destinationError }}
+                            </p>
+                        </div>
                     </div>
                 </div>
 
-                <!-- LGPD Privacy Notice -->
-                <div
-                    class="mt-4 flex items-start gap-2.5 rounded-2xl border border-teal-200/80 bg-teal-50/80 p-3.5 text-xs leading-relaxed text-teal-950"
-                >
-                    <Shield class="mt-0.5 h-4 w-4 shrink-0 text-teal-700" />
-                    <span>
-                        <strong>Privacidade LGPD:</strong> sua origem exata é mascarada
-                        automaticamente no servidor (~350m). Apenas a região aproximada aparece até
-                        a confirmação da carona.
-                    </span>
-                </div>
+                <!-- Live Route Map with Device Location & OSRM Polyline -->
+                <LocationMapPicker
+                    :lat="mapFallbackCenter.lat"
+                    :lng="mapFallbackCenter.lng"
+                    :origin="originPoint"
+                    :destination="destinationPoint"
+                    :active-target="activeMapTarget"
+                    :user-location="userLocation"
+                    :privacy-circle-center="
+                        originPoint
+                            ? { lat: originPoint.lat, lng: originPoint.lng, radiusMeters: 350 }
+                            : null
+                    "
+                    show-route
+                    show-locate-button
+                    :locating="locatingUser"
+                    @pick="onMapPick"
+                    @locate="useCurrentLocation"
+                />
             </section>
 
-            <!-- Step 3: Schedule, Capacity & Driver Detour Radius -->
-            <section class="space-y-4 rounded-3xl border border-slate-200/90 bg-white p-4 shadow-sm sm:p-5">
+            <!-- Card 3: Schedule, Capacity & Detour -->
+            <section class="wego-card-calm space-y-4 p-4 sm:p-5">
+                <h2 class="wego-title">Horário e detalhes</h2>
+
                 <div>
-                    <label class="block text-xs font-bold uppercase tracking-wide text-slate-600">
-                        3. Dias da semana e horários
-                    </label>
-                    <div class="mt-2.5">
-                        <DayChips
-                            v-model="form.days_of_week"
-                            :options="dayOptions"
-                            selectable
-                        />
-                    </div>
+                    <DayChips
+                        v-model="form.days_of_week"
+                        :options="dayOptions"
+                        selectable
+                    />
                     <p
                         v-if="daysError"
                         role="alert"
-                        class="mt-1.5 flex items-center gap-1 text-xs font-medium text-rose-700"
+                        class="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-danger"
                     >
-                        <AlertCircle class="h-3.5 w-3.5 shrink-0" />
+                        <AlertCircle class="h-4 w-4 shrink-0" aria-hidden="true" />
                         {{ daysError }}
                     </p>
                 </div>
 
                 <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                    <div>
-                        <label
-                            for="departure_time"
-                            class="block text-xs font-semibold text-slate-800"
-                        >
-                            Horário de saída <span class="text-rose-600">*</span>
-                        </label>
+                    <div class="min-w-0">
+                        <label for="departure_time" class="wego-label block">Saída</label>
                         <input
                             id="departure_time"
                             v-model="form.departure_time"
                             type="time"
                             :aria-invalid="Boolean(form.errors.departure_time)"
-                            class="mt-1.5 w-full rounded-2xl text-sm text-slate-900 transition focus:border-teal-600 focus:ring-teal-600"
+                            class="mt-1.5 min-h-[48px] w-full rounded-wego-input border px-4 text-base text-ink transition focus:bg-wego-bg focus:outline-none focus:ring-2"
                             :class="
                                 form.errors.departure_time
-                                    ? 'border-rose-400 bg-rose-50/40'
-                                    : 'border-slate-300 bg-white'
+                                    ? 'border-danger bg-pastel-rose/40 focus:border-danger focus:ring-danger/20'
+                                    : 'border-line bg-surface focus:border-primary focus:ring-primary/20'
                             "
                             required
                         />
                         <p
                             v-if="form.errors.departure_time"
                             role="alert"
-                            class="mt-1 flex items-center gap-1 text-xs font-medium text-rose-700"
+                            class="mt-1 flex items-center gap-1.5 text-xs font-semibold text-danger"
                         >
-                            <AlertCircle class="h-3.5 w-3.5 shrink-0" />
+                            <AlertCircle class="h-4 w-4 shrink-0" aria-hidden="true" />
                             {{ form.errors.departure_time }}
                         </p>
                     </div>
 
-                    <div>
-                        <label
-                            for="time_tolerance_minutes"
-                            class="block text-xs font-semibold text-slate-800"
-                        >
-                            Tolerância de horário (± {{ form.time_tolerance_minutes }} min)
+                    <div v-if="form.role_in_routine === 'passenger'" class="min-w-0">
+                        <label for="time_tolerance_minutes" class="wego-label block">
+                            Tolerância de espera (+{{ form.time_tolerance_minutes }} min)
                         </label>
-                        <input
-                            id="time_tolerance_minutes"
-                            v-model.number="form.time_tolerance_minutes"
-                            type="range"
-                            min="0"
-                            max="60"
-                            step="5"
-                            class="mt-3.5 w-full cursor-pointer accent-teal-700"
-                        />
-                        <div class="mt-1 flex justify-between text-[11px] text-slate-500">
-                            <span>Pontual (0 min)</span>
-                            <span>± 60 min</span>
+                        <div class="mt-1.5 flex min-h-[48px] items-center rounded-wego-input border border-line bg-surface px-4">
+                            <input
+                                id="time_tolerance_minutes"
+                                v-model.number="form.time_tolerance_minutes"
+                                type="range"
+                                min="0"
+                                max="60"
+                                step="5"
+                                class="h-6 w-full cursor-pointer accent-primary"
+                            />
                         </div>
                         <p
                             v-if="form.errors.time_tolerance_minutes"
                             role="alert"
-                            class="mt-1 flex items-center gap-1 text-xs font-medium text-rose-700"
+                            class="mt-1 flex items-center gap-1.5 text-xs font-semibold text-danger"
                         >
-                            <AlertCircle class="h-3.5 w-3.5 shrink-0" />
+                            <AlertCircle class="h-4 w-4 shrink-0" aria-hidden="true" />
                             {{ form.errors.time_tolerance_minutes }}
                         </p>
                     </div>
                 </div>
 
-                <!-- Driver Detour Radius Configuration -->
+                <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                    <div class="min-w-0">
+                        <label for="seats" class="wego-label block">
+                            {{ form.role_in_routine === 'driver' ? 'Vagas' : 'Lugares' }}
+                        </label>
+                        <input
+                            id="seats"
+                            v-model.number="form.seats"
+                            type="number"
+                            inputmode="numeric"
+                            min="1"
+                            max="6"
+                            :aria-invalid="Boolean(form.errors.seats)"
+                            class="mt-1.5 min-h-[48px] w-full rounded-wego-input border px-4 text-base text-ink transition focus:bg-wego-bg focus:outline-none focus:ring-2"
+                            :class="
+                                form.errors.seats
+                                    ? 'border-danger bg-pastel-rose/40 focus:border-danger focus:ring-danger/20'
+                                    : 'border-line bg-surface focus:border-primary focus:ring-primary/20'
+                            "
+                            required
+                        />
+                        <p
+                            v-if="form.errors.seats"
+                            role="alert"
+                            class="mt-1 flex items-center gap-1.5 text-xs font-semibold text-danger"
+                        >
+                            <AlertCircle class="h-4 w-4 shrink-0" aria-hidden="true" />
+                            {{ form.errors.seats }}
+                        </p>
+                    </div>
+
+                    <div v-if="form.role_in_routine === 'driver' && vehicles.length > 0" class="min-w-0">
+                        <label for="vehicle_id" class="wego-label block">Veículo</label>
+                        <select
+                            id="vehicle_id"
+                            v-model="form.vehicle_id"
+                            :aria-invalid="Boolean(form.errors.vehicle_id)"
+                            class="mt-1.5 min-h-[48px] w-full rounded-wego-input border px-4 text-base text-ink transition focus:bg-wego-bg focus:outline-none focus:ring-2"
+                            :class="
+                                form.errors.vehicle_id
+                                    ? 'border-danger bg-pastel-rose/40 focus:border-danger focus:ring-danger/20'
+                                    : 'border-line bg-surface focus:border-primary focus:ring-primary/20'
+                            "
+                        >
+                            <option :value="null">Escolher depois</option>
+                            <option v-for="v in vehicles" :key="v.id" :value="v.id">
+                                {{ v.model }} · {{ v.color }}
+                            </option>
+                        </select>
+                        <p
+                            v-if="form.errors.vehicle_id"
+                            role="alert"
+                            class="mt-1 flex items-center gap-1.5 text-xs font-semibold text-danger"
+                        >
+                            <AlertCircle class="h-4 w-4 shrink-0" aria-hidden="true" />
+                            {{ form.errors.vehicle_id }}
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Clean Driver Detour Radius Block -->
                 <div
                     v-if="form.role_in_routine === 'driver'"
-                    class="rounded-2xl border p-4 transition"
+                    class="space-y-3 rounded-wego-card border p-4"
                     :class="
                         form.errors.detour_radius_km
-                            ? 'border-rose-300 bg-rose-50/50'
-                            : 'border-teal-200/90 bg-teal-50/50'
+                            ? 'border-danger/40 bg-pastel-rose/60'
+                            : 'border-warn/25 bg-pastel-butter/70'
                     "
                 >
-                    <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center justify-between gap-2">
                         <label
                             for="detour_radius_km"
-                            class="inline-flex items-center gap-1.5 text-sm font-bold text-slate-900"
+                            class="inline-flex items-center gap-2 font-display text-sm font-extrabold text-ink"
                         >
-                            <Route class="h-4 w-4 text-teal-700" />
-                            Raio máximo de desvio (km)
+                            <Route class="h-4 w-4 text-warn" :stroke-width="2.2" aria-hidden="true" />
+                            Raio de desvio (km)
                         </label>
                         <span
-                            class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-bold"
+                            class="rounded-full px-3 py-1 text-xs font-bold"
                             :class="
                                 Number(form.detour_radius_km) > 0
-                                    ? 'bg-teal-700 text-white'
-                                    : 'bg-slate-200 text-slate-800'
+                                    ? 'bg-primary text-white'
+                                    : 'border border-line bg-white text-ink'
                             "
                         >
                             {{
                                 Number(form.detour_radius_km) > 0
-                                    ? `Até ${formatKm(form.detour_radius_km)} km`
-                                    : 'Sem desvio extra (0 km)'
+                                    ? `≤ ${formatKm(form.detour_radius_km)} km`
+                                    : '0 km'
                             }}
                         </span>
                     </div>
 
-                    <p class="mt-1.5 text-xs leading-relaxed text-slate-700">
-                        Informe até quantos quilômetros você aceita desviar do seu trajeto original
-                        para buscar ou deixar passageiros. Essa informação fica visível para os
-                        passageiros interessados na sua carona.
-                    </p>
-
-                    <div class="mt-3 grid grid-cols-1 items-center gap-3 sm:grid-cols-12">
-                        <div class="sm:col-span-4">
-                            <div class="relative">
-                                <input
-                                    id="detour_radius_km"
-                                    v-model.number="form.detour_radius_km"
-                                    type="number"
-                                    :min="detourMin"
-                                    :max="detourMax"
-                                    step="0.5"
-                                    :aria-invalid="Boolean(form.errors.detour_radius_km)"
-                                    class="w-full rounded-2xl pr-11 text-sm font-bold text-slate-900 transition focus:border-teal-600 focus:ring-teal-600"
-                                    :class="
-                                        form.errors.detour_radius_km
-                                            ? 'border-rose-400 bg-white'
-                                            : 'border-slate-300 bg-white'
-                                    "
-                                    required
-                                />
-                                <span
-                                    class="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-xs font-semibold text-slate-500"
-                                >
-                                    km
-                                </span>
-                            </div>
+                    <div class="grid grid-cols-1 items-center gap-3 sm:grid-cols-12">
+                        <div class="relative sm:col-span-4">
+                            <input
+                                id="detour_radius_km"
+                                v-model.number="form.detour_radius_km"
+                                type="number"
+                                inputmode="decimal"
+                                :min="detourMin"
+                                :max="detourMax"
+                                step="0.5"
+                                :aria-invalid="Boolean(form.errors.detour_radius_km)"
+                                class="min-h-[48px] w-full rounded-wego-input border bg-white pl-4 pr-11 text-base font-bold text-ink transition focus:outline-none focus:ring-2"
+                                :class="
+                                    form.errors.detour_radius_km
+                                        ? 'border-danger focus:border-danger focus:ring-danger/20'
+                                        : 'border-line focus:border-primary focus:ring-primary/20'
+                                "
+                                required
+                            />
+                            <span
+                                class="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-sm font-bold text-ink-soft"
+                            >
+                                km
+                            </span>
                         </div>
 
-                        <div class="sm:col-span-8">
+                        <div class="flex min-h-[48px] items-center rounded-wego-input border border-warn/20 bg-white/85 px-4 sm:col-span-8">
                             <input
                                 v-model.number="form.detour_radius_km"
                                 type="range"
                                 :min="detourMin"
                                 :max="detourMax"
                                 step="0.5"
-                                aria-label="Ajustar raio máximo de desvio em quilômetros"
-                                class="w-full cursor-pointer accent-teal-700"
+                                aria-label="Raio de desvio em quilômetros"
+                                class="h-6 w-full cursor-pointer accent-primary"
                             />
-                            <div class="mt-1 flex justify-between text-[11px] font-medium text-slate-600">
-                                <span>{{ detourMin }} km (trajeto fixo)</span>
-                                <span>{{ detourMax }} km (máximo)</span>
-                            </div>
                         </div>
                     </div>
 
-                    <!-- Shortcut Chips -->
-                    <div class="mt-3 flex flex-wrap gap-1.5">
+                    <div class="flex flex-wrap gap-2">
                         <button
                             v-for="shortcut in detourShortcuts"
                             :key="shortcut.value"
                             type="button"
                             @click="setDetourShortcut(shortcut.value)"
-                            class="rounded-full border px-3 py-1 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-1"
+                            :aria-pressed="Number(form.detour_radius_km) === shortcut.value"
+                            class="min-h-[44px] touch-manipulation rounded-full border px-3.5 py-2 text-xs font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                             :class="
                                 Number(form.detour_radius_km) === shortcut.value
-                                    ? 'border-teal-700 bg-teal-700 text-white shadow-sm'
-                                    : 'border-slate-300 bg-white text-slate-700 hover:border-teal-400 hover:bg-teal-50 hover:text-teal-900'
+                                    ? 'border-primary bg-primary text-white shadow-wego-card'
+                                    : 'border-line bg-white text-ink hover:border-primary/40 hover:bg-pastel-lavender'
                             "
                         >
                             {{ shortcut.label }}
@@ -647,91 +1228,17 @@ function submit() {
                     <p
                         v-if="form.errors.detour_radius_km"
                         role="alert"
-                        class="mt-2 flex items-center gap-1 text-xs font-semibold text-rose-700"
+                        class="flex items-center gap-1.5 text-xs font-semibold text-danger"
                     >
-                        <AlertCircle class="h-3.5 w-3.5 shrink-0" />
+                        <AlertCircle class="h-4 w-4 shrink-0" aria-hidden="true" />
                         {{ form.errors.detour_radius_km }}
                     </p>
                 </div>
-
-                <div class="grid grid-cols-1 gap-3.5 md:grid-cols-2">
-                    <div>
-                        <label for="seats" class="block text-xs font-semibold text-slate-800">
-                            {{
-                                form.role_in_routine === 'driver'
-                                    ? 'Vagas disponíveis'
-                                    : 'Lugares necessários'
-                            }}
-                            <span class="text-rose-600">*</span>
-                        </label>
-                        <input
-                            id="seats"
-                            v-model.number="form.seats"
-                            type="number"
-                            min="1"
-                            max="6"
-                            :aria-invalid="Boolean(form.errors.seats)"
-                            class="mt-1.5 w-full rounded-2xl text-sm text-slate-900 transition focus:border-teal-600 focus:ring-teal-600"
-                            :class="
-                                form.errors.seats
-                                    ? 'border-rose-400 bg-rose-50/40'
-                                    : 'border-slate-300 bg-white'
-                            "
-                            required
-                        />
-                        <p
-                            v-if="form.errors.seats"
-                            role="alert"
-                            class="mt-1 flex items-center gap-1 text-xs font-medium text-rose-700"
-                        >
-                            <AlertCircle class="h-3.5 w-3.5 shrink-0" />
-                            {{ form.errors.seats }}
-                        </p>
-                    </div>
-
-                    <div v-if="form.role_in_routine === 'driver' && vehicles.length > 0">
-                        <label for="vehicle_id" class="block text-xs font-semibold text-slate-800">
-                            Veículo
-                        </label>
-                        <select
-                            id="vehicle_id"
-                            v-model="form.vehicle_id"
-                            :aria-invalid="Boolean(form.errors.vehicle_id)"
-                            class="mt-1.5 w-full rounded-2xl text-sm text-slate-900 transition focus:border-teal-600 focus:ring-teal-600"
-                            :class="
-                                form.errors.vehicle_id
-                                    ? 'border-rose-400 bg-rose-50/40'
-                                    : 'border-slate-300 bg-white'
-                            "
-                        >
-                            <option :value="null">Selecionar depois</option>
-                            <option v-for="v in vehicles" :key="v.id" :value="v.id">
-                                {{ v.model }} · {{ v.color }} ({{ v.plate }})
-                            </option>
-                        </select>
-                        <p
-                            v-if="form.errors.vehicle_id"
-                            role="alert"
-                            class="mt-1 flex items-center gap-1 text-xs font-medium text-rose-700"
-                        >
-                            <AlertCircle class="h-3.5 w-3.5 shrink-0" />
-                            {{ form.errors.vehicle_id }}
-                        </p>
-                    </div>
-                </div>
             </section>
 
-            <button
-                type="submit"
-                :disabled="form.processing"
-                class="w-full rounded-2xl bg-teal-700 py-3.5 text-sm font-bold text-white shadow-md transition hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
-            >
-                {{
-                    form.processing
-                        ? 'Salvando rotina...'
-                        : 'Salvar rotina e buscar compatíveis'
-                }}
-            </button>
+            <WeGoButton type="submit" size="lg" block :loading="form.processing">
+                {{ form.processing ? 'Salvando...' : 'Salvar rotina' }}
+            </WeGoButton>
         </form>
     </AuthenticatedLayout>
 </template>

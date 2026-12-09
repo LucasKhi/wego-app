@@ -37,7 +37,7 @@ class RoutineFactory extends Factory
             'destination_lng' => -40.3042,
             'days_of_week' => ['mon', 'tue', 'wed', 'thu', 'fri'],
             'departure_time' => '07:15:00',
-            'time_tolerance_minutes' => 15,
+            'time_tolerance_minutes' => 0,
             'detour_radius_km' => 5.0,
             'seats' => 3,
             'is_active' => true,
@@ -48,6 +48,7 @@ class RoutineFactory extends Factory
     {
         return $this->state(fn () => [
             'role_in_routine' => RoutineType::PASSENGER,
+            'time_tolerance_minutes' => 15,
             'detour_radius_km' => 0.0,
             'seats' => 1,
         ]);
@@ -57,6 +58,7 @@ class RoutineFactory extends Factory
     {
         return $this->state(fn () => [
             'role_in_routine' => RoutineType::DRIVER,
+            'time_tolerance_minutes' => 0,
             'detour_radius_km' => $detourRadiusKm,
             'seats' => $seats,
         ]);

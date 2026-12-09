@@ -24,7 +24,6 @@ export const APP_ROUTES = Object.freeze({
     // Painel e Rotinas
     DASHBOARD: '/painel',
     ROUTINES_INDEX: '/minhas-rotinas',
-    ROUTINES_CREATE: '/oferecer-carona',
     ROUTINES_STORE: '/minhas-rotinas',
     ROUTINES_UPDATE: '/minhas-rotinas/{routine}',
     ROUTINES_TOGGLE: '/minhas-rotinas/{routine}/alternar',
@@ -32,15 +31,21 @@ export const APP_ROUTES = Object.freeze({
 
     // Busca e Compatibilidade de Caronas
     MATCHES_INDEX: '/buscar-caronas',
+    MATCHES_PREVIEW: '/buscar-caronas/previa',
     MATCHES_SHOW: '/buscar-caronas/{routine}',
 
     // Solicitações de Carona
     RIDE_REQUESTS_STORE: '/solicitacoes-carona',
+    RIDE_REQUESTS_IMMEDIATE: '/solicitacoes-carona/imediata',
+    RIDE_REQUESTS_SHOW: '/solicitacoes-carona/{rideRequest}',
     RIDE_REQUESTS_RESPOND: '/solicitacoes-carona/{rideRequest}/responder',
 
     // Agenda e Viagens
     RIDES_INDEX: '/minhas-caronas',
+    RIDE_TRIPS_SHOW: '/viagens/{rideTrip}',
     RIDE_TRIPS_CONFIRM: '/viagens/{rideTrip}/confirmar',
+    RIDE_TRIPS_ARRIVE: '/viagens/{rideTrip}/chegou',
+    RIDE_TRIPS_BOARD: '/viagens/{rideTrip}/embarcar',
     RIDE_TRIPS_CANCEL: '/viagens/{rideTrip}/cancelar',
     RIDE_TRIPS_COMPLETE: '/viagens/{rideTrip}/concluir',
 
@@ -52,11 +57,17 @@ export const APP_ROUTES = Object.freeze({
     PROFILE_EDIT: '/perfil',
     PROFILE_UPDATE: '/perfil',
     PROFILE_DESTROY: '/perfil',
+    PROFILE_SETTINGS: '/perfil/configuracoes',
+    PROFILE_PREFERENCES_UPDATE: '/perfil/preferencias',
+    PROFILE_ROUTINES: '/perfil/rotinas',
+    PROFILE_HISTORY: '/perfil/historico',
+    PROFILE_HELP: '/perfil/ajuda',
 
     // Administração (RBAC: ADMIN)
     ADMIN_DASHBOARD: '/painel-admin',
     ADMIN_USERS_ROLE: '/painel-admin/usuarios/{user}/papel',
     ADMIN_ROUTINES_TOGGLE: '/painel-admin/caronas/{routine}/alternar',
+    ADMIN_PRICING_UPDATE: '/painel-admin/precificacao',
 });
 
 export const ROUTE_NAMES = Object.freeze({
@@ -79,20 +90,25 @@ export const ROUTE_NAMES = Object.freeze({
 
     DASHBOARD: 'dashboard',
     ROUTINES_INDEX: 'routines.index',
-    ROUTINES_CREATE: 'routines.create',
     ROUTINES_STORE: 'routines.store',
     ROUTINES_UPDATE: 'routines.update',
     ROUTINES_TOGGLE: 'routines.toggle',
     ROUTINES_DESTROY: 'routines.destroy',
 
     MATCHES_INDEX: 'matches.index',
+    MATCHES_PREVIEW: 'matches.preview',
     MATCHES_SHOW: 'matches.show',
 
     RIDE_REQUESTS_STORE: 'ride-requests.store',
+    RIDE_REQUESTS_IMMEDIATE: 'ride-requests.immediate',
+    RIDE_REQUESTS_SHOW: 'ride-requests.show',
     RIDE_REQUESTS_RESPOND: 'ride-requests.respond',
 
     RIDES_INDEX: 'rides.index',
+    RIDE_TRIPS_SHOW: 'ride-trips.show',
     RIDE_TRIPS_CONFIRM: 'ride-trips.confirm',
+    RIDE_TRIPS_ARRIVE: 'ride-trips.arrive',
+    RIDE_TRIPS_BOARD: 'ride-trips.board',
     RIDE_TRIPS_CANCEL: 'ride-trips.cancel',
     RIDE_TRIPS_COMPLETE: 'ride-trips.complete',
 
@@ -102,10 +118,16 @@ export const ROUTE_NAMES = Object.freeze({
     PROFILE_EDIT: 'profile.edit',
     PROFILE_UPDATE: 'profile.update',
     PROFILE_DESTROY: 'profile.destroy',
+    PROFILE_SETTINGS: 'profile.settings',
+    PROFILE_PREFERENCES_UPDATE: 'profile.preferences.update',
+    PROFILE_ROUTINES: 'profile.routines',
+    PROFILE_HISTORY: 'profile.history',
+    PROFILE_HELP: 'profile.help',
 
     ADMIN_DASHBOARD: 'admin.dashboard',
     ADMIN_USERS_ROLE: 'admin.users.role',
     ADMIN_ROUTINES_TOGGLE: 'admin.routines.toggle',
+    ADMIN_PRICING_UPDATE: 'admin.pricing.update',
 });
 
 /**

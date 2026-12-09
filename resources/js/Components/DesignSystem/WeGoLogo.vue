@@ -12,9 +12,9 @@ defineProps({
 });
 
 const sizeClasses = {
-    sm: { box: 'h-8 w-8 rounded-xl', text: 'text-lg' },
-    md: { box: 'h-9 w-9 rounded-xl', text: 'text-xl' },
-    lg: { box: 'h-11 w-11 rounded-2xl', text: 'text-3xl' },
+    sm: { box: 'h-9 w-9 rounded-xl', svg: 'h-5 w-5', text: 'text-lg' },
+    md: { box: 'h-10 w-10 rounded-xl', svg: 'h-6 w-6', text: 'text-xl' },
+    lg: { box: 'h-12 w-12 rounded-2xl', svg: 'h-7 w-7', text: 'text-3xl' },
 };
 </script>
 
@@ -22,11 +22,11 @@ const sizeClasses = {
     <span class="inline-flex items-center gap-2.5 select-none">
         <span
             v-if="showMark"
-            class="inline-flex items-center justify-center bg-primary-tint shadow-wego-card"
+            class="inline-flex shrink-0 items-center justify-center border border-primary/10 bg-pastel-lavender shadow-wego-card"
             :class="sizeClasses[size].box"
             aria-hidden="true"
         >
-            <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none">
+            <svg viewBox="0 0 24 24" :class="sizeClasses[size].svg" fill="none">
                 <path
                     d="M4 15.5C4 11.9 6.9 9 10.5 9H14"
                     stroke="#5B2D8E"
@@ -38,7 +38,7 @@ const sizeClasses = {
             </svg>
         </span>
         <span class="font-display font-extrabold tracking-tight" :class="sizeClasses[size].text">
-            <span class="text-primary">We</span><span class="text-accent">Go</span>
+            <span class="text-primary">We</span><span class="text-accent-deep">Go</span>
         </span>
     </span>
 </template>

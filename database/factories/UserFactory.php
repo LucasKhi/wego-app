@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\UserGender;
 use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -26,6 +27,8 @@ class UserFactory extends Factory
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('WeGo@2026!'),
             'phone' => '(27) 9'.fake()->numerify('####-####'),
+            'birth_date' => fake()->dateTimeBetween('-50 years', '-18 years')->format('Y-m-d'),
+            'gender' => UserGender::PREFER_NOT_TO_SAY,
             'role' => UserRole::USER,
             'organization_name' => fake()->randomElement(['UFES', 'IFES Vitória', 'Findes', 'ArcelorMittal Tubarão', 'Hospital Meridional']),
             'is_verified' => true,
@@ -41,6 +44,20 @@ class UserFactory extends Factory
             'role' => UserRole::ADMIN,
             'email_verified_at' => now(),
             'is_verified' => true,
+        ]);
+    }
+
+    public function female(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'gender' => UserGender::FEMALE,
+        ]);
+    }
+
+    public function male(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'gender' => UserGender::MALE,
         ]);
     }
 

@@ -1,21 +1,18 @@
 <script setup>
-import DayChips from '@/Components/DayChips.vue';
+import WeGoAvatar from '@/Components/DesignSystem/WeGoAvatar.vue';
+import WeGoButton from '@/Components/DesignSystem/WeGoButton.vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import {
+    ArrowLeft,
     CheckCircle2,
     ChevronRight,
-    Clock,
     Compass,
-    MapPin,
-    Navigation,
-    Plus,
-    Route,
     ShieldCheck,
+    SlidersHorizontal,
     Star,
-    Users,
-    Wallet,
 } from 'lucide-vue-next';
+import { computed, ref } from 'vue';
 
 const props = defineProps({
     userRoutines: {
@@ -30,6 +27,10 @@ const props = defineProps({
         type: Number,
         default: 5,
     },
+    womenOnly: {
+        type: Boolean,
+        default: false,
+    },
     matches: {
         type: Array,
         required: true,
@@ -40,18 +41,35 @@ const props = defineProps({
     },
 });
 
+const page = usePage();
+const canUseWomenOnly = computed(() => Boolean(page.props.auth?.user?.can_use_women_only));
+const filtersOpen = ref(false);
 const radiusOptions = [3, 5, 10, 15];
 
-function filterBy(routineId, radius) {
+const selectedRoutine = computed(
+    () => props.userRoutines.find((r) => r.id === props.selectedRoutineId) ?? props.userRoutines[0] ?? null,
+);
+
+const selectedDepartureFormatted = computed(() => {
+    const raw = String(selectedRoutine.value?.departure_time || '').slice(0, 5);
+    return raw ? raw.replace(':', 'h') : '--h--';
+});
+
+function filterBy(routineId, radius, womenOnlyValue = props.womenOnly) {
+    const query = { routine_id: routineId, radius_km: radius };
+    if (canUseWomenOnly.value) {
+        query.women_only = womenOnlyValue ? 1 : 0;
+    }
+
     router.get(
         route('matches.index'),
-        { routine_id: routineId, radius_km: radius },
+        query,
         { preserveState: true, replace: true },
     );
 }
 
 function formatBrl(value) {
-    return Number(value).toLocaleString('pt-BR', {
+    return Number(value ?? 0).toLocaleString('pt-BR', {
         style: 'currency',
         currency: 'BRL',
     });
@@ -66,112 +84,125 @@ function formatKm(value) {
     });
 }
 
-function detourHeadline(detourKm) {
-    const value = Number(detourKm ?? 0);
-    if (value > 0) {
-        return `Raio de desvio do motorista: até ${formatKm(value)} km`;
-    }
-    return 'Trajeto fixo (0 km de desvio)';
+function formatTimeShort(raw) {
+    const clean = String(raw || '').slice(0, 5);
+    return clean ? clean.replace(':', 'h') : '--h--';
+}
+
+function formatRating(value) {
+    return Number(value || 0)
+        .toFixed(1)
+        .replace('.', ',');
+}
+
+function avatarTone(index) {
+    return index % 2 === 0 ? 'primary' : 'sage';
 }
 </script>
 
 <template>
-    <Head title="Rotas Compatíveis" />
+    <Head title="Motoristas compatíveis" />
 
-    <AuthenticatedLayout>
-        <section class="space-y-4">
-            <div class="flex flex-wrap items-end justify-between gap-2">
-                <div>
-                    <h1 class="text-xl font-bold tracking-tight text-slate-900">
-                        Rotas Compatíveis
+    <AuthenticatedLayout :hide-mobile-header="true">
+        <section class="mx-auto w-full max-w-2xl space-y-4 px-4 pt-4 pb-8 md:px-0 md:pt-2">
+            <!-- Top Clean Header (Print F) -->
+            <header class="flex items-center justify-between gap-3">
+                <div class="flex min-w-0 items-center gap-2.5">
+                    <Link
+                        :href="route('routines.index')"
+                        aria-label="Voltar para o início"
+                        class="inline-flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center rounded-xl text-ink transition hover:bg-pastel-lavender hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                    >
+                        <ArrowLeft class="h-5 w-5" :stroke-width="2.2" aria-hidden="true" />
+                    </Link>
+                    <h1 class="truncate font-display text-xl font-extrabold tracking-tight text-ink">
+                        Motoristas compatíveis
                     </h1>
-                    <p class="mt-0.5 text-xs text-slate-600">
-                        Combinações por proximidade, dias em comum, janela de horário, vagas e raio
-                        de desvio do motorista.
-                    </p>
                 </div>
-                <span
+
+                <button
                     v-if="userRoutines.length > 0"
-                    class="rounded-full bg-slate-200/90 px-2.5 py-1 text-xs font-semibold text-slate-800"
+                    type="button"
+                    @click="filtersOpen = !filtersOpen"
+                    :aria-expanded="filtersOpen"
+                    aria-label="Filtrar rotina e raio"
+                    class="inline-flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center rounded-xl text-primary transition hover:bg-pastel-lavender focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                    :class="filtersOpen ? 'bg-pastel-lavender' : ''"
                 >
-                    {{ matches.length }}
-                    {{ matches.length === 1 ? 'combinação' : 'combinações' }}
-                </span>
-            </div>
+                    <SlidersHorizontal class="h-5 w-5" :stroke-width="2.2" aria-hidden="true" />
+                </button>
+            </header>
 
             <!-- No active routines -->
             <div
                 v-if="userRoutines.length === 0"
-                class="rounded-3xl border border-dashed border-slate-300 bg-white p-8 text-center shadow-sm"
+                class="rounded-xl border border-dashed border-primary/30 bg-white px-6 py-10 text-center shadow-wego-card"
             >
                 <div
-                    class="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-50 text-teal-700"
+                    class="mx-auto flex h-14 w-14 items-center justify-center rounded-xl border border-primary/15 bg-pastel-lavender text-primary shadow-sm"
+                    aria-hidden="true"
                 >
-                    <Compass class="h-6 w-6" />
+                    <Compass class="h-7 w-7" :stroke-width="2" />
                 </div>
-                <h2 class="mt-3 text-base font-bold text-slate-900">
-                    Cadastre uma rotina primeiro
-                </h2>
-                <p class="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-slate-600">
-                    Para descobrir caronas compatíveis na Grande Vitória, precisamos saber seu
-                    trajeto, papel (motorista ou passageiro) e horários.
-                </p>
-                <Link
-                    :href="route('routines.create')"
-                    class="mt-4 inline-flex items-center gap-1.5 rounded-2xl bg-teal-700 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
-                >
-                    <Plus class="h-4 w-4" />
-                    Nova rotina
-                </Link>
+                <h2 class="wego-title mt-4">Crie uma rotina primeiro</h2>
+                <div class="mt-5 flex justify-center">
+                    <Link :href="route('routines.index')" class="w-full sm:w-auto">
+                        <WeGoButton size="lg" class="w-full sm:w-auto">
+                            Ir para o início
+                        </WeGoButton>
+                    </Link>
+                </div>
             </div>
 
             <template v-else>
-                <!-- Routine Switcher & Radius Filter -->
+                <!-- Lavender Filter Summary Banner (Print F) -->
                 <div
-                    class="space-y-3 rounded-3xl border border-slate-200/90 bg-white p-4 shadow-sm"
+                    class="flex items-center gap-2.5 rounded-xl bg-primary-tint px-3.5 py-2.5 text-sm font-semibold text-primary"
                 >
-                    <div class="flex gap-2 overflow-x-auto pb-1">
+                    <CheckCircle2 class="h-4 w-4 shrink-0" :stroke-width="2.2" aria-hidden="true" />
+                    <span class="min-w-0 truncate">
+                        Filtro: desvio até {{ radiusKm }} km · chegada ~{{ selectedDepartureFormatted }}
+                        <template v-if="womenOnly && canUseWomenOnly"> · apenas mulheres</template>
+                    </span>
+                </div>
+
+                <!-- Collapsible Routine & Radius Filter Panel -->
+                <div
+                    v-if="filtersOpen"
+                    class="wego-glass-surface space-y-3 rounded-xl border border-line bg-white/95 p-3.5 shadow-wego-card"
+                >
+                    <div class="flex gap-2 overflow-x-auto pb-0.5">
                         <button
                             v-for="routine in userRoutines"
                             :key="routine.id"
                             type="button"
                             @click="filterBy(routine.id, radiusKm)"
                             :aria-pressed="selectedRoutineId === routine.id"
-                            class="shrink-0 rounded-2xl border px-3.5 py-2 text-left text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-1"
+                            class="min-h-[44px] shrink-0 touch-manipulation rounded-xl border px-3.5 py-2 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                             :class="
                                 selectedRoutineId === routine.id
-                                    ? 'border-teal-700 bg-teal-700 text-white shadow-sm'
-                                    : 'border-slate-200 bg-slate-50 text-slate-800 hover:border-slate-300 hover:bg-slate-100'
+                                    ? 'border-primary bg-primary text-white shadow-wego-card'
+                                    : 'border-line bg-white text-ink hover:border-primary/40 hover:bg-pastel-lavender/60'
                             "
                         >
-                            <span class="block">{{ routine.title }}</span>
+                            <span class="block text-xs font-bold leading-snug">
+                                {{ routine.title }}
+                            </span>
                             <span
-                                class="mt-0.5 block text-[11px] font-normal"
+                                class="block text-[11px]"
                                 :class="
                                     selectedRoutineId === routine.id
-                                        ? 'text-teal-100'
-                                        : 'text-slate-500'
+                                        ? 'text-white/85'
+                                        : 'text-ink-soft'
                                 "
                             >
-                                {{ routine.departure_time }} · {{ routine.role_label }}
-                                <template
-                                    v-if="
-                                        routine.role_in_routine === 'driver' &&
-                                        Number(routine.detour_radius_km ?? 0) > 0
-                                    "
-                                >
-                                    · Desvio {{ formatKm(routine.detour_radius_km) }} km
-                                </template>
+                                {{ formatTimeShort(routine.departure_time) }}
                             </span>
                         </button>
                     </div>
 
-                    <div
-                        class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3"
-                    >
-                        <span class="text-xs font-semibold text-slate-700">
-                            Raio máximo de busca
-                        </span>
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-3">
+                        <span class="text-xs font-bold text-ink-soft">Raio de busca</span>
                         <div class="flex flex-wrap gap-1.5">
                             <button
                                 v-for="r in radiusOptions"
@@ -179,209 +210,123 @@ function detourHeadline(detourKm) {
                                 type="button"
                                 @click="filterBy(selectedRoutineId, r)"
                                 :aria-pressed="radiusKm === r"
-                                class="rounded-full px-3 py-1 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+                                class="min-h-[40px] min-w-[54px] touch-manipulation rounded-full border px-3 py-1.5 text-xs font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                                 :class="
                                     radiusKm === r
-                                        ? 'bg-teal-700 text-white shadow-sm'
-                                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                                        ? 'border-primary bg-primary text-white shadow-wego-card'
+                                        : 'border-line bg-white text-ink hover:border-primary/40 hover:bg-pastel-lavender'
                                 "
                             >
                                 {{ r }} km
                             </button>
                         </div>
                     </div>
+
+                    <div
+                        v-if="canUseWomenOnly"
+                        class="border-t border-line/70 pt-3"
+                    >
+                        <button
+                            type="button"
+                            role="switch"
+                            :aria-checked="womenOnly"
+                            @click="filterBy(selectedRoutineId, radiusKm, !womenOnly)"
+                            class="flex min-h-[44px] w-full touch-manipulation items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                            :class="
+                                womenOnly
+                                    ? 'border-primary bg-primary-tint text-primary'
+                                    : 'border-line bg-surface text-ink-soft hover:border-primary/40 hover:text-ink'
+                            "
+                        >
+                            <span class="inline-flex items-center gap-2">
+                                <ShieldCheck class="h-4 w-4 shrink-0" :stroke-width="2.1" aria-hidden="true" />
+                                <span>Apenas mulheres</span>
+                            </span>
+                            <span
+                                class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors"
+                                :class="womenOnly ? 'bg-primary' : 'bg-line'"
+                                aria-hidden="true"
+                            >
+                                <span
+                                    class="inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform"
+                                    :class="womenOnly ? 'translate-x-4' : 'translate-x-0.5'"
+                                />
+                            </span>
+                        </button>
+                    </div>
                 </div>
 
                 <!-- No matches found -->
                 <div
                     v-if="matches.length === 0"
-                    class="rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-sm"
+                    class="rounded-xl border border-line bg-white px-6 py-10 text-center shadow-wego-card"
                 >
-                    <Compass class="mx-auto h-7 w-7 text-slate-400" />
-                    <p class="mt-2.5 text-sm font-bold text-slate-900">
-                        Nenhuma rota compatível neste raio
-                    </p>
-                    <p class="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-slate-600">
-                        Tente ampliar o raio de busca para 10 km ou 15 km, ou ajuste a tolerância de
-                        horário na sua rotina.
+                    <div
+                        class="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-sky-ink/15 bg-pastel-sky text-sky-ink shadow-sm"
+                        aria-hidden="true"
+                    >
+                        <Compass class="h-6 w-6" :stroke-width="2" />
+                    </div>
+                    <h2 class="wego-title mt-3.5">Nenhum motorista neste raio</h2>
+                    <p class="wego-support mx-auto mt-1 text-xs">
+                        Toque no ícone de filtro acima para ampliar o raio para 10 km ou 15 km.
                     </p>
                 </div>
 
-                <!-- Matches List -->
-                <div v-else class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                    <article
-                        v-for="match in matches"
+                <!-- Clean Driver Match Cards (Print F) -->
+                <div v-else class="space-y-3">
+                    <Link
+                        v-for="(match, index) in matches"
                         :key="match.candidate_routine.id"
-                        class="flex flex-col justify-between rounded-3xl border border-slate-200/90 bg-white p-4 shadow-sm transition hover:border-teal-400 hover:shadow-md"
+                        :href="
+                            route('matches.show', {
+                                routine: match.candidate_routine.id,
+                                source_routine_id: selectedRoutineId,
+                            })
+                        "
+                        class="flex items-center gap-3.5 rounded-xl border border-line bg-white p-4 shadow-wego-card transition hover:border-primary/40 hover:bg-pastel-lavender/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 active:scale-[0.99]"
                     >
-                        <div>
-                            <!-- Person Header + Compatibility Score -->
-                            <div class="flex items-start justify-between gap-2">
-                                <div class="min-w-0">
-                                    <div class="flex items-center gap-1.5">
-                                        <h2 class="truncate text-sm font-bold text-slate-900">
-                                            {{ match.candidate_routine.user?.name }}
-                                        </h2>
-                                        <ShieldCheck
-                                            v-if="match.candidate_routine.user?.is_verified"
-                                            class="h-4 w-4 shrink-0 text-emerald-600"
-                                            title="Perfil verificado"
-                                        />
-                                    </div>
-                                    <p class="truncate text-xs text-slate-600">
-                                        {{
-                                            match.candidate_routine.user?.organization_name ||
-                                            'Comunidade WeGo'
-                                        }}
-                                    </p>
-                                    <div
-                                        class="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-700"
-                                    >
-                                        <span
-                                            class="inline-flex items-center gap-0.5 font-semibold text-amber-700"
-                                        >
-                                            <Star class="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
-                                            {{
-                                                Number(
-                                                    match.candidate_routine.user?.rating_avg || 0,
-                                                ).toFixed(1)
-                                            }}
-                                        </span>
-                                        <span class="text-slate-300">·</span>
-                                        <span>
-                                            {{ match.candidate_routine.user?.trips_count || 0 }}
-                                            caronas
-                                        </span>
-                                        <span class="text-slate-300">·</span>
-                                        <span class="inline-flex items-center gap-1 font-medium">
-                                            <Users class="h-3 w-3 text-teal-700" />
-                                            {{ match.available_seats }}
-                                            {{ match.available_seats === 1 ? 'vaga' : 'vagas' }}
-                                        </span>
-                                    </div>
-                                </div>
+                        <WeGoAvatar
+                            :name="match.candidate_routine.user?.name || 'WeGo'"
+                            size="md"
+                            :tone="avatarTone(index)"
+                        />
 
-                                <span
-                                    class="shrink-0 rounded-2xl border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-extrabold text-emerald-800"
-                                >
-                                    {{ match.compatibility_score }}% match
-                                </span>
-                            </div>
-
-                            <!-- Driver Detour Radius Highlight -->
-                            <div
-                                class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3 py-2 text-xs"
-                                :class="
-                                    Number(match.driver_detour_radius_km ?? 0) > 0
-                                        ? 'border-teal-200/90 bg-teal-50/70 text-teal-950'
-                                        : 'border-slate-200 bg-slate-50 text-slate-800'
-                                "
-                            >
-                                <span class="inline-flex items-center gap-1.5 font-bold">
-                                    <Route class="h-3.5 w-3.5 shrink-0 text-teal-700" />
-                                    {{ detourHeadline(match.driver_detour_radius_km) }}
-                                </span>
-                                <span
-                                    v-if="Number(match.driver_detour_radius_km ?? 0) > 0"
-                                    class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold"
-                                    :class="
-                                        match.within_driver_detour
-                                            ? 'bg-emerald-100 text-emerald-800'
-                                            : 'bg-amber-100 text-amber-900'
-                                    "
-                                >
-                                    <CheckCircle2
-                                        v-if="match.within_driver_detour"
-                                        class="h-3 w-3"
+                        <div class="min-w-0 flex-1 space-y-1">
+                            <div class="flex items-center gap-2">
+                                <h2 class="truncate font-display text-base font-extrabold text-ink">
+                                    {{ match.candidate_routine.user?.name }}
+                                </h2>
+                                <span class="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-ink-soft">
+                                    <Star
+                                        class="h-3.5 w-3.5 fill-wego-star text-wego-star"
+                                        aria-hidden="true"
                                     />
+                                    {{ formatRating(match.candidate_routine.user?.rating_avg) }}
+                                </span>
+                            </div>
+
+                            <p class="truncate text-xs font-medium text-ink-soft">
+                                Chega ~{{ formatTimeShort(match.candidate_routine.departure_time) }} ·
+                                desvio {{ formatKm(match.pickup_detour_km ?? match.origin_distance_km) }} km ·
+                                <strong class="font-bold text-accent-deep">
                                     {{
-                                        match.within_driver_detour
-                                            ? 'Dentro do desvio'
-                                            : 'Fora do desvio preferido'
+                                        formatBrl(
+                                            match.cost_split?.total_passenger_brl ??
+                                                match.cost_split?.per_person_per_trip_brl ??
+                                                0,
+                                        )
                                     }}
-                                </span>
-                            </div>
+                                </strong>
+                            </p>
 
-                            <!-- Masked Route Info -->
-                            <div
-                                class="mt-3 space-y-1.5 rounded-2xl border border-slate-100 bg-slate-50 p-3 text-xs"
-                            >
-                                <div class="flex items-center justify-between gap-2">
-                                    <span class="truncate font-semibold text-slate-900">
-                                        {{ match.candidate_routine.origin_label }}
-                                    </span>
-                                    <span class="shrink-0 text-[11px] font-bold text-teal-800">
-                                        {{ formatKm(match.origin_distance_km) }} km
-                                    </span>
-                                </div>
-                                <div class="flex items-center justify-between gap-2 text-slate-700">
-                                    <span class="inline-flex items-center gap-1 truncate">
-                                        <MapPin class="h-3 w-3 shrink-0 text-sky-700" />
-                                        {{ match.candidate_routine.destination_label }}
-                                    </span>
-                                    <span class="shrink-0 text-[11px] font-medium text-slate-500">
-                                        {{ formatKm(match.destination_distance_km) }} km
-                                    </span>
-                                </div>
-                                <div
-                                    v-if="match.suggested_meeting_point?.label"
-                                    class="flex items-center gap-1.5 border-t border-slate-200/80 pt-1.5 text-[11px] text-slate-600"
-                                >
-                                    <Navigation class="h-3 w-3 shrink-0 text-teal-700" />
-                                    <span class="truncate">
-                                        {{ match.suggested_meeting_point.label }}
-                                    </span>
-                                </div>
-                            </div>
-
-                            <!-- Common Days & Time -->
-                            <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
-                                <DayChips :days="match.common_days" :options="dayOptions" compact />
-                                <span
-                                    class="inline-flex items-center gap-1 text-xs font-semibold text-slate-800"
-                                >
-                                    <Clock class="h-3.5 w-3.5 text-teal-700" />
-                                    {{ match.candidate_routine.departure_time }}
-                                    <span class="text-[11px] font-normal text-slate-500">
-                                        ({{ match.time_diff_minutes }} min dif.)
-                                    </span>
-                                </span>
-                            </div>
+                            <p class="text-xs font-bold text-primary">
+                                Solicitar carona →
+                            </p>
                         </div>
 
-                        <!-- Rateio + CTA -->
-                        <div
-                            class="mt-4 flex items-center justify-between gap-3 border-t border-slate-100 pt-3"
-                        >
-                            <div>
-                                <span
-                                    class="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-slate-500"
-                                >
-                                    <Wallet class="h-3 w-3 text-emerald-700" />
-                                    Rateio estimado
-                                </span>
-                                <span class="text-sm font-extrabold text-slate-900">
-                                    {{ formatBrl(match.cost_split.per_person_per_trip_brl) }}
-                                    <span class="text-[11px] font-medium text-slate-600">
-                                        / viagem
-                                    </span>
-                                </span>
-                            </div>
-
-                            <Link
-                                :href="
-                                    route('matches.show', {
-                                        routine: match.candidate_routine.id,
-                                        source_routine_id: selectedRoutineId,
-                                    })
-                                "
-                                class="inline-flex items-center gap-1 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
-                            >
-                                Ver detalhes
-                                <ChevronRight class="h-3.5 w-3.5" />
-                            </Link>
-                        </div>
-                    </article>
+                        <ChevronRight class="h-4 w-4 shrink-0 text-ink-soft" aria-hidden="true" />
+                    </Link>
                 </div>
             </template>
         </section>

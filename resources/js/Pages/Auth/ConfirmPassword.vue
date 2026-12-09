@@ -1,10 +1,10 @@
 <script setup>
-import GuestLayout from '@/Layouts/GuestLayout.vue';
+import WeGoButton from '@/Components/DesignSystem/WeGoButton.vue';
 import InputError from '@/Components/InputError.vue';
-import InputLabel from '@/Components/InputLabel.vue';
 import PasswordInput from '@/Components/PasswordInput.vue';
+import GuestLayout from '@/Layouts/GuestLayout.vue';
 import { Head, useForm } from '@inertiajs/vue3';
-import { ShieldAlert, ShieldCheck } from 'lucide-vue-next';
+import { ShieldAlert } from 'lucide-vue-next';
 
 const form = useForm({
     password: '',
@@ -21,32 +21,35 @@ const submit = () => {
     <GuestLayout>
         <Head title="Confirmar senha" />
 
-        <div class="mb-6">
+        <header class="mb-6 flex items-center gap-3.5">
             <div
-                class="mb-3 inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-primary-tint text-primary"
+                class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-warn/20 bg-pastel-butter text-warn shadow-sm"
+                aria-hidden="true"
             >
-                <ShieldAlert class="h-5 w-5" aria-hidden="true" />
+                <ShieldAlert class="h-6 w-6" :stroke-width="2" />
             </div>
 
-            <h1 class="font-display text-2xl font-extrabold tracking-tight text-ink">
-                Confirme sua senha
-            </h1>
-            <p class="mt-1.5 text-sm leading-relaxed text-ink-soft">
-                Esta é uma área protegida da plataforma. Informe sua senha atual para continuar com
-                segurança.
-            </p>
-        </div>
+            <div class="min-w-0">
+                <h1 class="wego-display">Confirmar senha</h1>
+                <p class="wego-support mt-0.5">Digite sua senha para continuar.</p>
+            </div>
+        </header>
 
         <form class="space-y-4" @submit.prevent="submit">
             <div>
-                <InputLabel for="password" value="Senha atual" class="text-ink" />
+                <label
+                    for="password"
+                    class="mb-1.5 block font-body text-wego-label font-semibold text-ink"
+                >
+                    Senha atual
+                    <span class="ml-0.5 text-danger" aria-hidden="true">*</span>
+                </label>
 
                 <PasswordInput
                     id="password"
                     v-model="form.password"
-                    class="mt-1.5"
                     autocomplete="current-password"
-                    placeholder="Digite sua senha atual"
+                    placeholder="Sua senha atual"
                     required
                     autofocus
                     :has-error="Boolean(form.errors.password)"
@@ -55,14 +58,15 @@ const submit = () => {
                 <InputError class="mt-1.5" :message="form.errors.password" />
             </div>
 
-            <button
+            <WeGoButton
                 type="submit"
+                size="lg"
+                block
+                :loading="form.processing"
                 :disabled="form.processing"
-                class="flex w-full items-center justify-center gap-2 rounded-wego-btn bg-primary px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
             >
-                <ShieldCheck class="h-4 w-4" aria-hidden="true" />
-                <span>{{ form.processing ? 'Confirmando...' : 'Confirmar senha' }}</span>
-            </button>
+                <span>{{ form.processing ? 'Confirmando...' : 'Confirmar' }}</span>
+            </WeGoButton>
         </form>
     </GuestLayout>
 </template>

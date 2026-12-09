@@ -6,39 +6,45 @@ import { ShieldCheck } from 'lucide-vue-next';
 
 <template>
     <div
-        class="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-gradient-to-br from-primary-tint via-surface to-accent-tint/60 px-4 py-10 text-ink sm:px-6"
+        class="relative flex min-h-[100dvh] flex-col items-center justify-center bg-gradient-to-b from-pastel-lavender/45 via-canvas to-pastel-sage/35 px-4 py-8 text-ink sm:px-6"
+        style="
+            padding-top: calc(2rem + env(safe-area-inset-top, 0px));
+            padding-bottom: calc(2rem + env(safe-area-inset-bottom, 0px));
+        "
     >
-        <!-- Subtle decorative brand aura -->
-        <div
-            class="pointer-events-none absolute -top-24 left-1/2 h-72 w-72 -translate-x-1/2 rounded-full bg-primary/10 blur-3xl"
-            aria-hidden="true"
-        />
-        <div
-            class="pointer-events-none absolute -bottom-24 right-0 h-72 w-72 rounded-full bg-accent/10 blur-3xl"
-            aria-hidden="true"
-        />
+        <a href="#conteudo-principal" class="skip-link">
+            Pular para o conteúdo principal
+        </a>
 
-        <div class="relative z-10 flex w-full max-w-[440px] flex-col items-center">
+        <div class="relative z-10 flex w-full max-w-[460px] min-w-0 flex-col items-center">
             <Link
                 :href="route('welcome')"
-                class="rounded-2xl px-3 py-2 transition hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+                class="inline-flex min-h-[48px] items-center rounded-xl px-3 py-2 transition hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
                 aria-label="Voltar para a página inicial do WeGo"
             >
                 <WeGoLogo size="lg" />
             </Link>
 
-            <p class="mt-2 text-center font-body text-xs font-medium text-ink-soft">
+            <p class="mt-2 text-center font-body text-wego-support font-medium text-ink-soft">
                 Carona solidária recorrente · Comunidade verificada
             </p>
 
-            <div
-                class="mt-6 w-full rounded-wego-showcase border border-line bg-wego-bg px-6 py-7 shadow-wego-dock sm:px-8"
+            <main
+                id="conteudo-principal"
+                tabindex="-1"
+                class="wego-glass-surface mt-6 w-full min-w-0 rounded-xl px-5 py-6 focus:outline-none sm:px-8 sm:py-8"
             >
                 <slot />
-            </div>
+            </main>
 
-            <div class="mt-6 flex items-center gap-1.5 text-center text-xs font-medium text-ink-soft">
-                <ShieldCheck class="h-4 w-4 text-accent-deep" aria-hidden="true" />
+            <div
+                class="mt-6 flex items-center justify-center gap-2 text-center font-body text-xs font-medium text-ink-soft"
+            >
+                <ShieldCheck
+                    class="h-4 w-4 shrink-0 text-accent-deep"
+                    :stroke-width="2"
+                    aria-hidden="true"
+                />
                 <span>Seus dados são protegidos com privacidade por padrão (LGPD).</span>
             </div>
         </div>

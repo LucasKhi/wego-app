@@ -1,12 +1,12 @@
 <script setup>
-import { AlertCircle, CheckCircle2, Info, ShieldCheck } from 'lucide-vue-next';
+import { AlertCircle, CheckCircle2, Compass, Info, ShieldCheck } from 'lucide-vue-next';
 import { computed } from 'vue';
 
 const props = defineProps({
     tone: {
         type: String,
-        default: 'accent', // accent | primary | warn | danger
-        validator: (value) => ['accent', 'primary', 'warn', 'danger'].includes(value),
+        default: 'accent', // accent | primary | warn | danger | sky
+        validator: (value) => ['accent', 'primary', 'warn', 'danger', 'sky'].includes(value),
     },
     title: {
         type: String,
@@ -22,24 +22,32 @@ const styles = computed(() => {
     switch (props.tone) {
         case 'primary':
             return {
-                wrap: 'bg-primary-tint border-primary/25 text-ink',
-                iconWrap: 'text-primary',
+                wrap: 'bg-pastel-lavender border-primary/20 text-ink',
+                iconTile: 'bg-white/85 text-primary border-primary/15',
                 title: 'text-primary-deep',
                 icon: ShieldCheck,
                 role: 'status',
             };
+        case 'sky':
+            return {
+                wrap: 'bg-pastel-sky border-sky-ink/20 text-ink',
+                iconTile: 'bg-white/85 text-sky-ink border-sky-ink/15',
+                title: 'text-sky-ink',
+                icon: Compass,
+                role: 'status',
+            };
         case 'warn':
             return {
-                wrap: 'bg-warn-tint border-warn/30 text-ink',
-                iconWrap: 'text-warn',
+                wrap: 'bg-pastel-butter border-warn/25 text-ink',
+                iconTile: 'bg-white/85 text-warn border-warn/15',
                 title: 'text-amber-900',
                 icon: Info,
                 role: 'status',
             };
         case 'danger':
             return {
-                wrap: 'bg-danger-tint border-danger/30 text-ink',
-                iconWrap: 'text-danger',
+                wrap: 'bg-pastel-rose border-danger/25 text-ink',
+                iconTile: 'bg-white/85 text-danger border-danger/15',
                 title: 'text-danger',
                 icon: AlertCircle,
                 role: 'alert',
@@ -47,8 +55,8 @@ const styles = computed(() => {
         case 'accent':
         default:
             return {
-                wrap: 'bg-accent-tint border-accent/30 text-ink',
-                iconWrap: 'text-accent-deep',
+                wrap: 'bg-pastel-sage border-accent-deep/20 text-ink',
+                iconTile: 'bg-white/85 text-accent-deep border-accent-deep/15',
                 title: 'text-accent-deep',
                 icon: CheckCircle2,
                 role: 'status',
@@ -60,26 +68,30 @@ const styles = computed(() => {
 <template>
     <div
         :role="styles.role"
-        class="flex items-start gap-3 rounded-wego-card border px-4 py-3 shadow-wego-card transition-colors duration-150"
+        class="flex min-w-0 items-start gap-3.5 rounded-wego-card border px-4 py-3.5 shadow-wego-card transition-colors duration-150"
         :class="styles.wrap"
     >
-        <slot name="icon">
-            <component
-                :is="styles.icon"
-                class="mt-0.5 h-4 w-4 shrink-0"
-                :class="styles.iconWrap"
-                :stroke-width="2.2"
-                aria-hidden="true"
-            />
-        </slot>
+        <div
+            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border shadow-sm"
+            :class="styles.iconTile"
+            aria-hidden="true"
+        >
+            <slot name="icon">
+                <component :is="styles.icon" class="h-6 w-6" :stroke-width="2" />
+            </slot>
+        </div>
 
-        <div class="min-w-0 flex-1">
-            <p v-if="title" class="font-body text-xs font-bold leading-snug" :class="styles.title">
+        <div class="min-w-0 flex-1 py-0.5">
+            <p
+                v-if="title"
+                class="font-display text-sm font-extrabold leading-snug"
+                :class="styles.title"
+            >
                 {{ title }}
             </p>
             <p
                 v-if="description"
-                class="font-body text-xs leading-relaxed text-ink/90"
+                class="wego-prose font-body text-wego-support leading-relaxed text-ink"
                 :class="{ 'mt-0.5': title }"
             >
                 {{ description }}

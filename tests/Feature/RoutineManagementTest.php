@@ -6,6 +6,7 @@ use App\Enums\RoutineType;
 use App\Enums\UserRole;
 use App\Models\Routine;
 use App\Models\User;
+use App\Models\Vehicle;
 use App\Support\AppRoutes;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -18,6 +19,7 @@ class RoutineManagementTest extends TestCase
     public function test_user_can_create_routine_with_server_side_lgpd_masked_coordinates(): void
     {
         $user = User::factory()->create(['role' => UserRole::USER]);
+        Vehicle::factory()->for($user)->create();
 
         $response = $this->actingAs($user)->post(AppRoutes::ROUTINES_STORE, [
             'title' => 'Jardim Camburi → UFES Manhã',
@@ -53,18 +55,19 @@ class RoutineManagementTest extends TestCase
         $this->assertNotEquals($routine->origin_lng, $routine->origin_public_lng);
     }
 
-    public function test_driver_can_create_ride_with_detour_radius_km_and_view_it_serialized_in_inertia(): void
+    public function test_legacy_create_routine_route_returns_not_found(): void
     {
         $user = User::factory()->create(['role' => UserRole::USER]);
 
         $this->actingAs($user)
-            ->get(AppRoutes::ROUTINES_CREATE)
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->component('Routines/Create')
-                ->where('detourConfig.min', 0)
-                ->where('detourConfig.max', 50)
-            );
+            ->get('/oferecer-carona')
+            ->assertNotFound();
+    }
+
+    public function test_driver_can_create_ride_with_detour_radius_km_and_view_it_serialized_in_inertia(): void
+    {
+        $user = User::factory()->create(['role' => UserRole::USER]);
+        Vehicle::factory()->for($user)->create();
 
         $this->actingAs($user)
             ->post(AppRoutes::ROUTINES_STORE, [
@@ -101,6 +104,7 @@ class RoutineManagementTest extends TestCase
     public function test_detour_radius_validation_rejects_negative_and_above_limit_with_pt_br_messages(): void
     {
         $user = User::factory()->create(['role' => UserRole::USER]);
+        Vehicle::factory()->for($user)->create();
 
         $basePayload = [
             'title' => 'Laranjeiras → Centro',
@@ -118,27 +122,27 @@ class RoutineManagementTest extends TestCase
         ];
 
         $negativeResponse = $this->actingAs($user)
-            ->from(AppRoutes::ROUTINES_CREATE)
+            ->from(AppRoutes::ROUTINES_INDEX)
             ->post(AppRoutes::ROUTINES_STORE, [
                 ...$basePayload,
                 'detour_radius_km' => -1,
             ]);
 
         $negativeResponse
-            ->assertRedirect(AppRoutes::ROUTINES_CREATE)
+            ->assertRedirect(AppRoutes::ROUTINES_INDEX)
             ->assertSessionHasErrors([
                 'detour_radius_km' => 'O raio de desvio deve ser de no mínimo 0 km.',
             ]);
 
         $aboveLimitResponse = $this->actingAs($user)
-            ->from(AppRoutes::ROUTINES_CREATE)
+            ->from(AppRoutes::ROUTINES_INDEX)
             ->post(AppRoutes::ROUTINES_STORE, [
                 ...$basePayload,
                 'detour_radius_km' => 55,
             ]);
 
         $aboveLimitResponse
-            ->assertRedirect(AppRoutes::ROUTINES_CREATE)
+            ->assertRedirect(AppRoutes::ROUTINES_INDEX)
             ->assertSessionHasErrors([
                 'detour_radius_km' => 'O raio de desvio máximo permitido é de 50 km.',
             ]);
@@ -210,5 +214,108 @@ class RoutineManagementTest extends TestCase
             ->assertForbidden();
 
         $this->assertDatabaseHas('routines', ['id' => $routine->id]);
+    }
+
+    public function test_driver_routine_always_persists_zero_time_tolerance_on_create_and_update(): void
+    {
+        $user = User::factory()->create(['role' => UserRole::USER]);
+        Vehicle::factory()->for($user)->create();
+
+        // Creating driver routine WITHOUT time_tolerance_minutes succeeds and persists 0
+        $this->actingAs($user)
+            ->post(AppRoutes::ROUTINES_STORE, [
+                'title' => 'Serra → Vila Velha (Motorista)',
+                'role_in_routine' => RoutineType::DRIVER->value,
+                'origin_label' => 'Av. Central, Laranjeiras, Serra',
+                'origin_lat' => -20.1900,
+                'origin_lng' => -40.2500,
+                'destination_label' => 'Praia da Costa, Vila Velha',
+                'destination_lat' => -20.3800,
+                'destination_lng' => -40.2500,
+                'days_of_week' => ['mon', 'wed', 'fri'],
+                'departure_time' => '06:20',
+                'detour_radius_km' => 3.0,
+                'seats' => 3,
+            ])
+            ->assertRedirect(route(AppRoutes::NAME_ROUTINES_INDEX))
+            ->assertSessionHasNoErrors();
+
+        $routine = Routine::query()->where('user_id', $user->id)->firstOrFail();
+        $this->assertSame(0, $routine->time_tolerance_minutes);
+
+        // Creating or updating driver routine WITH time_tolerance_minutes = 30 still forces 0
+        $this->actingAs($user)
+            ->patch(route(AppRoutes::NAME_ROUTINES_UPDATE, $routine), [
+                'time_tolerance_minutes' => 30,
+                'detour_radius_km' => 4.0,
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $routine->refresh();
+        $this->assertSame(0, $routine->time_tolerance_minutes);
+        $this->assertSame(4.0, $routine->detour_radius_km);
+
+        // Second driver creation sending explicit 30 also persists 0
+        $this->actingAs($user)
+            ->post(AppRoutes::ROUTINES_STORE, [
+                'title' => 'Volta Vila Velha → Serra',
+                'role_in_routine' => RoutineType::DRIVER->value,
+                'origin_label' => 'Praia da Costa, Vila Velha',
+                'origin_lat' => -20.3800,
+                'origin_lng' => -40.2500,
+                'destination_label' => 'Laranjeiras, Serra',
+                'destination_lat' => -20.1900,
+                'destination_lng' => -40.2500,
+                'days_of_week' => ['mon', 'wed'],
+                'departure_time' => '18:00',
+                'time_tolerance_minutes' => 30,
+                'detour_radius_km' => 2.5,
+                'seats' => 2,
+            ])
+            ->assertRedirect(route(AppRoutes::NAME_ROUTINES_INDEX))
+            ->assertSessionHasNoErrors();
+
+        $secondRoutine = Routine::query()->where('title', 'Volta Vila Velha → Serra')->firstOrFail();
+        $this->assertSame(0, $secondRoutine->time_tolerance_minutes);
+    }
+
+    public function test_passenger_routine_requires_and_persists_time_tolerance_minutes(): void
+    {
+        $user = User::factory()->create(['role' => UserRole::USER]);
+
+        $basePayload = [
+            'title' => 'Jardim Camburi → Centro (Passageiro)',
+            'role_in_routine' => RoutineType::PASSENGER->value,
+            'origin_label' => 'Rua Carlos Martins, 420, Jardim Camburi',
+            'origin_lat' => -20.2700,
+            'origin_lng' => -40.2644,
+            'destination_label' => 'Centro, Vitória',
+            'destination_lat' => -20.3400,
+            'destination_lng' => -40.2615,
+            'days_of_week' => ['mon', 'wed', 'fri'],
+            'departure_time' => '06:00',
+            'seats' => 1,
+        ];
+
+        // Missing time_tolerance_minutes fails validation for passenger
+        $this->actingAs($user)
+            ->from(AppRoutes::ROUTINES_INDEX)
+            ->post(AppRoutes::ROUTINES_STORE, $basePayload)
+            ->assertRedirect(AppRoutes::ROUTINES_INDEX)
+            ->assertSessionHasErrors('time_tolerance_minutes');
+
+        // Providing time_tolerance_minutes = 20 persists properly
+        $this->actingAs($user)
+            ->post(AppRoutes::ROUTINES_STORE, [
+                ...$basePayload,
+                'time_tolerance_minutes' => 20,
+            ])
+            ->assertRedirect(route(AppRoutes::NAME_ROUTINES_INDEX))
+            ->assertSessionHasNoErrors();
+
+        $routine = Routine::query()->where('user_id', $user->id)->firstOrFail();
+        $this->assertSame(RoutineType::PASSENGER, $routine->role_in_routine);
+        $this->assertSame(20, $routine->time_tolerance_minutes);
     }
 }

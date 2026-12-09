@@ -12,13 +12,18 @@ const props = defineProps({
     },
     tone: {
         type: String,
-        default: 'primary', // primary | accent | warn
-        validator: (value) => ['primary', 'accent', 'warn'].includes(value),
+        default: 'primary', // primary | accent | warn | sky
+        validator: (value) => ['primary', 'accent', 'warn', 'sky'].includes(value),
     },
     size: {
         type: String,
-        default: 'md', // sm (32px) | md (44px spec) | lg (56px)
+        default: 'md', // sm (40px) | md (48px tactile) | lg (56px)
         validator: (value) => ['sm', 'md', 'lg'].includes(value),
+    },
+    shape: {
+        type: String,
+        default: 'rounded', // rounded (rounded-xl) | circle (rounded-full)
+        validator: (value) => ['rounded', 'circle'].includes(value),
     },
 });
 
@@ -31,22 +36,27 @@ const computedInitials = computed(() => {
 });
 
 const toneClasses = {
-    primary: 'bg-primary-tint text-primary',
-    accent: 'bg-accent-tint text-accent-deep',
-    warn: 'bg-warn-tint text-warn',
+    primary: 'border-primary/15 bg-pastel-lavender text-primary-deep',
+    accent: 'border-accent-deep/15 bg-pastel-sage text-accent-deep',
+    warn: 'border-warn/20 bg-pastel-butter text-amber-900',
+    sky: 'border-sky-ink/15 bg-pastel-sky text-sky-ink',
 };
 
 const sizeClasses = {
-    sm: 'h-8 w-8 text-xs',
-    md: 'h-11 w-11 text-sm',
+    sm: 'h-10 w-10 text-xs',
+    md: 'h-12 w-12 text-sm',
     lg: 'h-14 w-14 text-base',
+};
+const shapeClasses = {
+    rounded: 'rounded-xl',
+    circle: 'rounded-full',
 };
 </script>
 
 <template>
     <span
-        class="inline-flex shrink-0 items-center justify-center rounded-full font-display font-extrabold select-none"
-        :class="[toneClasses[tone], sizeClasses[size]]"
+        class="inline-flex shrink-0 items-center justify-center border font-display font-extrabold select-none shadow-sm"
+        :class="[toneClasses[tone], sizeClasses[size], shapeClasses[shape]]"
         :aria-label="name || computedInitials"
     >
         {{ computedInitials }}

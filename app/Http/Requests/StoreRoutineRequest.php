@@ -6,6 +6,7 @@ use App\Enums\DayOfWeek;
 use App\Enums\RoutineType;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class StoreRoutineRequest extends FormRequest
 {
@@ -28,10 +29,16 @@ class StoreRoutineRequest extends FormRequest
             return;
         }
 
-        if ($role === RoutineType::DRIVER->value && ! $this->exists('detour_radius_km')) {
-            $this->merge([
-                'detour_radius_km' => (float) config('wego.detour.default_driver_km', 3),
-            ]);
+        if ($role === RoutineType::DRIVER->value) {
+            $merge = [
+                'time_tolerance_minutes' => 0,
+            ];
+
+            if (! $this->exists('detour_radius_km')) {
+                $merge['detour_radius_km'] = (float) config('wego.detour.default_driver_km', 3);
+            }
+
+            $this->merge($merge);
         }
     }
 
@@ -62,13 +69,40 @@ class StoreRoutineRequest extends FormRequest
             'days_of_week' => ['required', 'array', 'min:1', 'max:7'],
             'days_of_week.*' => ['required', 'distinct', Rule::enum(DayOfWeek::class)],
             'departure_time' => ['required', 'date_format:H:i'],
-            'time_tolerance_minutes' => ['required', 'integer', 'min:0', 'max:120'],
+            'time_tolerance_minutes' => $isDriver
+                ? ['nullable', 'integer', 'min:0', 'max:120']
+                : ['required', 'integer', 'min:0', 'max:120'],
             'detour_radius_km' => $isDriver
                 ? ['required', 'numeric', "min:{$minDetour}", "max:{$maxDetour}"]
                 : ['nullable', 'numeric', "min:{$minDetour}", "max:{$maxDetour}"],
             'seats' => ['required', 'integer', 'min:1', 'max:6'],
             'is_active' => ['sometimes', 'boolean'],
+            'women_only' => ['sometimes', 'boolean'],
         ];
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator): void {
+            $user = $this->user();
+            if (! $user) {
+                return;
+            }
+
+            if ($this->input('role_in_routine') === RoutineType::DRIVER->value && ! $user->hasRegisteredVehicle()) {
+                $validator->errors()->add(
+                    'vehicle_id',
+                    'Cadastre os dados do seu carro em Configurações → Dados da conta antes de oferecer carona.'
+                );
+            }
+
+            if ($this->boolean('women_only') && ! $user->canUseWomenOnlyFilter()) {
+                $validator->errors()->add(
+                    'women_only',
+                    'A opção "Apenas mulheres" está disponível apenas para usuárias e pessoas que não se identificam como homem.'
+                );
+            }
+        });
     }
 
     /**
@@ -128,6 +162,7 @@ class StoreRoutineRequest extends FormRequest
             'seats.min' => 'Informe pelo menos :min vaga.',
             'seats.max' => 'O limite máximo permitido é de :max vagas.',
             'is_active.boolean' => 'O status da rotina deve ser ativo ou pausado.',
+            'women_only.boolean' => 'A preferência "Apenas mulheres" deve ser verdadeiro ou falso.',
         ];
     }
 
@@ -152,6 +187,7 @@ class StoreRoutineRequest extends FormRequest
             'detour_radius_km' => 'raio de desvio',
             'seats' => 'vagas',
             'is_active' => 'status da rotina',
+            'women_only' => 'apenas mulheres',
         ];
     }
 }

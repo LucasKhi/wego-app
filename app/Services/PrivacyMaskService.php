@@ -156,6 +156,7 @@ class PrivacyMaskService
             'seats' => $routine->seats,
             'available_seats' => $routine->availableSeats(),
             'is_active' => $routine->is_active,
+            'women_only' => (bool) ($routine->women_only ?? false),
             'user' => $routine->user ? [
                 'id' => $routine->user->id,
                 'name' => $routine->user->name,
@@ -163,6 +164,8 @@ class PrivacyMaskService
                 'is_verified' => $routine->user->is_verified,
                 'rating_avg' => $routine->user->rating_avg,
                 'trips_count' => $routine->user->trips_count,
+                'gender' => $routine->user->gender?->value,
+                'gender_label' => $routine->user->gender?->label(),
                 'phone' => $showExact ? $routine->user->phone : $this->maskPhone($routine->user->phone),
             ] : null,
             'vehicle' => $routine->vehicle ? [

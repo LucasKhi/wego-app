@@ -1,5 +1,5 @@
 <script setup>
-import { Briefcase, ChevronRight, Home, Route } from 'lucide-vue-next';
+import { Briefcase, Car, ChevronRight, Home, Route, UserRound } from 'lucide-vue-next';
 import { computed } from 'vue';
 
 const props = defineProps({
@@ -13,7 +13,12 @@ const props = defineProps({
     },
     iconType: {
         type: String,
-        default: 'home', // home | work
+        default: 'home', // home | work | driver | passenger
+    },
+    tone: {
+        type: String,
+        default: 'lavender', // lavender | sky | sage | butter
+        validator: (value) => ['lavender', 'sky', 'sage', 'butter'].includes(value),
     },
     clickable: {
         type: Boolean,
@@ -48,6 +53,20 @@ const detourLabel = computed(() => {
 
     return `Desvio máx. ${formatted} km`;
 });
+
+const iconTileClasses = computed(() => {
+    switch (props.tone) {
+        case 'sky':
+            return 'border-sky-ink/15 bg-pastel-sky text-sky-ink';
+        case 'sage':
+            return 'border-accent-deep/15 bg-pastel-sage text-accent-deep';
+        case 'butter':
+            return 'border-warn/20 bg-pastel-butter text-amber-900';
+        case 'lavender':
+        default:
+            return 'border-primary/15 bg-pastel-lavender text-primary';
+    }
+});
 </script>
 
 <template>
@@ -57,46 +76,56 @@ const detourLabel = computed(() => {
         @click="clickable && $emit('click')"
         @keydown.enter="clickable && $emit('click')"
         @keydown.space.prevent="clickable && $emit('click')"
-        class="flex min-h-[70px] w-full items-center gap-3 rounded-wego-card border border-line bg-wego-bg p-3.5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+        class="wego-card-calm flex min-h-[80px] w-full min-w-0 items-center gap-3.5 p-4 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
         :class="
             clickable
-                ? 'cursor-pointer hover:border-primary/40 hover:shadow-wego-card active:scale-[0.995]'
+                ? 'wego-interactive-lift cursor-pointer touch-manipulation hover:border-primary/40 hover:shadow-wego-glass active:scale-[0.99]'
                 : ''
         "
     >
         <div
-            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-tint text-primary"
+            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border shadow-sm"
+            :class="iconTileClasses"
+            aria-hidden="true"
         >
             <slot name="icon">
-                <Briefcase v-if="iconType === 'work'" class="h-5 w-5" :stroke-width="2" />
-                <Home v-else class="h-5 w-5" :stroke-width="2" />
+                <Briefcase v-if="iconType === 'work'" class="h-6 w-6" :stroke-width="2" />
+                <Car v-else-if="iconType === 'driver'" class="h-6 w-6" :stroke-width="2" />
+                <UserRound v-else-if="iconType === 'passenger'" class="h-6 w-6" :stroke-width="2" />
+                <Home v-else class="h-6 w-6" :stroke-width="2" />
             </slot>
         </div>
 
         <div class="min-w-0 flex-1">
-            <p class="truncate font-body text-sm font-semibold text-ink">
+            <p class="truncate font-display text-base font-extrabold text-ink">
                 {{ title }}
             </p>
-            <p v-if="subtitle" class="mt-0.5 truncate wego-support">
+            <p v-if="subtitle" class="mt-0.5 truncate font-body text-wego-support text-ink-soft">
                 {{ subtitle }}
             </p>
-            <div v-if="hasDetourBadge" class="mt-1.5">
+            <div v-if="hasDetourBadge" class="mt-2">
                 <span
-                    class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                    class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold"
                     :class="
                         numericDetour > 0
-                            ? 'bg-accent-tint text-accent-deep'
-                            : 'border border-line bg-surface text-ink-soft'
+                            ? 'border-warn/25 bg-pastel-butter text-amber-900'
+                            : 'border-line bg-surface text-ink-soft'
                     "
                 >
-                    <Route class="h-3 w-3 shrink-0" :stroke-width="2" />
+                    <Route class="h-3.5 w-3.5 shrink-0" :stroke-width="2" aria-hidden="true" />
                     {{ detourLabel }}
                 </span>
             </div>
         </div>
 
         <slot name="trailing">
-            <ChevronRight v-if="clickable" class="h-4 w-4 shrink-0 text-ink-soft" />
+            <span
+                v-if="clickable"
+                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface text-ink-soft"
+                aria-hidden="true"
+            >
+                <ChevronRight class="h-5 w-5" :stroke-width="2" />
+            </span>
         </slot>
     </div>
 </template>

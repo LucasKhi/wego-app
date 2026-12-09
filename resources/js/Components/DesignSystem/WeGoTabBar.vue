@@ -29,8 +29,8 @@ const resolvedItems = computed(() =>
 
 const gridClasses = computed(() =>
     resolvedItems.value.length >= 5
-        ? 'max-w-[420px] grid-cols-5'
-        : 'max-w-[358px] grid-cols-4',
+        ? 'max-w-[440px] grid-cols-5'
+        : 'max-w-[390px] grid-cols-4',
 );
 
 const iconMap = {
@@ -57,13 +57,13 @@ function isItemActive(item, activeTab) {
         :class="
             fixed
                 ? 'pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-3 md:hidden'
-                : 'w-full max-w-[420px]'
+                : 'w-full max-w-[440px]'
         "
         :style="fixed ? 'padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));' : undefined"
     >
         <nav
             aria-label="Navegação móvel"
-            class="pointer-events-auto mx-auto grid h-[62px] gap-1 rounded-wego-dock border border-line bg-white/95 p-1.5 shadow-wego-dock backdrop-blur-md"
+            class="wego-glass-dock pointer-events-auto mx-auto grid min-h-[68px] gap-1 rounded-wego-dock p-1.5"
             :class="gridClasses"
         >
             <component
@@ -73,22 +73,24 @@ function isItemActive(item, activeTab) {
                 :href="item.routeName && typeof route === 'function' ? route(item.routeName) : undefined"
                 :type="item.routeName && typeof route === 'function' ? undefined : 'button'"
                 :aria-current="isItemActive(item, activeTab) ? 'page' : undefined"
-                class="flex flex-col items-center justify-center gap-0.5 rounded-full px-1.5 text-[11px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                class="flex min-h-[54px] min-w-0 touch-manipulation flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-1.5 text-[11px] font-semibold transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                 :class="
                     isItemActive(item, activeTab)
-                        ? 'bg-primary-tint text-primary-deep'
+                        ? 'bg-primary-tint text-primary shadow-sm ring-1 ring-primary/15'
                         : item.adminOnly
-                          ? 'text-primary hover:bg-primary-tint/60'
-                          : 'text-ink-soft hover:text-ink'
+                          ? 'text-primary hover:bg-primary-tint/70'
+                          : 'text-ink-soft hover:bg-white/60 hover:text-ink'
                 "
             >
                 <component
                     :is="iconMap[item.icon] || Home"
-                    class="h-[18px] w-[18px]"
-                    :stroke-width="isItemActive(item, activeTab) ? 2.25 : 1.9"
+                    class="h-[22px] w-[22px] shrink-0"
+                    :stroke-width="isItemActive(item, activeTab) ? 2.25 : 2"
                     aria-hidden="true"
                 />
-                <span class="truncate leading-none">{{ item.shortLabel || item.label }}</span>
+                <span class="max-w-full truncate leading-none">
+                    {{ item.shortLabel || item.label }}
+                </span>
             </component>
         </nav>
     </div>

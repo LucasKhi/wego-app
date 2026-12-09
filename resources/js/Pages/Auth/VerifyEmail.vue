@@ -1,18 +1,11 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
-import GuestLayout from '@/Layouts/GuestLayout.vue';
+import WeGoButton from '@/Components/DesignSystem/WeGoButton.vue';
+import WeGoInfoBanner from '@/Components/DesignSystem/WeGoInfoBanner.vue';
 import InputError from '@/Components/InputError.vue';
+import GuestLayout from '@/Layouts/GuestLayout.vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
-import {
-    AlertCircle,
-    CheckCircle2,
-    Clock,
-    Code2,
-    LogOut,
-    MailCheck,
-    RefreshCw,
-    ShieldCheck,
-} from 'lucide-vue-next';
+import { Clock, Code2, LogOut, MailCheck, RefreshCw } from 'lucide-vue-next';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 
 const props = defineProps({
     email: {
@@ -98,7 +91,7 @@ const expirationInfo = computed(() => {
         return {
             hasExpiration: true,
             expired: true,
-            label: 'Código expirado. Solicite um novo código abaixo.',
+            label: 'Código expirado',
         };
     }
 
@@ -109,7 +102,7 @@ const expirationInfo = computed(() => {
     return {
         hasExpiration: true,
         expired: false,
-        label: `Código válido por ${formatted}`,
+        label: `Expira em ${formatted}`,
     };
 });
 
@@ -119,7 +112,7 @@ const successBanner = computed(() => {
     }
 
     if (props.status === 'verification-code-sent' || props.status === 'verification-link-sent') {
-        return 'Enviamos um novo código de verificação de 6 dígitos para o seu e-mail.';
+        return 'Novo código enviado para o seu e-mail.';
     }
 
     return '';
@@ -233,80 +226,55 @@ const resendCode = () => {
 
 <template>
     <GuestLayout>
-        <Head title="Verificar e-mail" />
+        <Head title="Confirmar e-mail" />
 
-        <div class="mb-5 text-center">
+        <header class="mb-6 flex flex-col items-center text-center">
             <div
-                class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-tint text-primary"
+                class="mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-primary/15 bg-pastel-lavender text-primary shadow-sm"
+                aria-hidden="true"
             >
-                <MailCheck class="h-6 w-6" aria-hidden="true" />
+                <MailCheck class="h-6 w-6" :stroke-width="2" />
             </div>
 
-            <h1 class="font-display text-2xl font-extrabold tracking-tight text-ink">
-                Confirme seu e-mail
-            </h1>
-            <p class="mt-1.5 text-sm leading-relaxed text-ink-soft">
-                Digite o código de 6 dígitos que enviamos para
-                <span class="font-semibold text-ink">{{ email || 'seu e-mail cadastrado' }}</span>.
+            <h1 class="wego-display">Confirmar e-mail</h1>
+            <p class="wego-support mt-1">
+                Enviamos um código para
+                <span class="break-all font-semibold text-ink">
+                    {{ email || 'seu e-mail' }}
+                </span>
             </p>
-        </div>
+        </header>
 
-        <div
-            v-if="successBanner"
-            role="status"
-            class="mb-4 flex items-start gap-2.5 rounded-wego-input border border-accent/30 bg-accent-tint px-3.5 py-3 text-sm font-medium text-accent-deep"
-        >
-            <CheckCircle2 class="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
-            <span>{{ successBanner }}</span>
-        </div>
-
-        <div
-            v-if="errorBanner"
-            role="alert"
-            class="mb-4 flex items-start gap-2.5 rounded-wego-input border border-danger/30 bg-danger-tint px-3.5 py-3 text-sm font-medium text-danger"
-        >
-            <AlertCircle class="mt-0.5 h-4 w-4 shrink-0 text-danger" aria-hidden="true" />
-            <span>{{ errorBanner }}</span>
+        <div v-if="successBanner || errorBanner" class="mb-4 space-y-3">
+            <WeGoInfoBanner v-if="successBanner" tone="accent" :description="successBanner" />
+            <WeGoInfoBanner v-if="errorBanner" tone="danger" :description="errorBanner" />
         </div>
 
         <div
             v-if="devVerificationCode"
-            class="mb-4 rounded-wego-input border border-dashed border-primary/40 bg-primary-tint/70 px-3.5 py-3"
+            class="mb-4 flex items-center justify-between gap-2 rounded-wego-input border border-dashed border-warn/40 bg-pastel-butter/85 px-3.5 py-2.5"
         >
-            <div class="flex items-center justify-between gap-2">
-                <div class="flex items-center gap-2 text-xs font-semibold text-primary-deep">
-                    <Code2 class="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-                    <span>Modo desenvolvimento (e-mail simulado)</span>
-                </div>
-
-                <button
-                    type="button"
-                    class="rounded-md bg-white px-2.5 py-1 text-xs font-semibold text-primary shadow-sm ring-1 ring-primary/20 transition hover:bg-primary hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                    @click="fillDevCode"
-                >
-                    Preencher
-                </button>
-            </div>
-
-            <p class="mt-1.5 text-xs text-ink-soft">
-                Código atual:
-                <span class="ml-1 font-mono text-sm font-bold tracking-widest text-primary-deep">
+            <div class="flex min-w-0 items-center gap-2 text-xs font-semibold text-amber-900">
+                <Code2 class="h-4 w-4 shrink-0 text-warn" :stroke-width="2" aria-hidden="true" />
+                <span>Dev:</span>
+                <span class="font-mono text-sm font-extrabold tracking-widest text-primary-deep">
                     {{ devVerificationCode }}
                 </span>
-            </p>
+            </div>
+
+            <button
+                type="button"
+                class="inline-flex min-h-[36px] shrink-0 touch-manipulation items-center rounded-lg border border-warn/30 bg-white px-3 text-xs font-semibold text-amber-900 transition hover:bg-amber-900 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-warn/50"
+                @click="fillDevCode"
+            >
+                Preencher
+            </button>
         </div>
 
         <form class="space-y-5" @submit.prevent="submitCode">
             <div>
-                <label
-                    for="verification-code-0"
-                    class="mb-2 block text-center text-xs font-semibold uppercase tracking-wide text-ink-soft"
-                >
-                    Código de verificação (6 dígitos)
-                </label>
-
                 <div
-                    class="grid grid-cols-6 gap-2 sm:gap-2.5"
+                    class="grid grid-cols-6 gap-1.5 sm:gap-2.5"
                     role="group"
                     aria-label="Código de verificação de 6 dígitos"
                 >
@@ -323,13 +291,13 @@ const resendCode = () => {
                         :autocomplete="index === 0 ? 'one-time-code' : 'off'"
                         :aria-label="`Dígito ${index + 1} de ${CODE_LENGTH}`"
                         :aria-invalid="verifyForm.errors.code ? 'true' : undefined"
-                        class="h-12 w-full rounded-wego-input border bg-white text-center font-mono text-lg font-extrabold text-ink shadow-sm transition focus:outline-none focus:ring-2 sm:h-14 sm:text-xl"
+                        class="min-h-[52px] w-full min-w-0 rounded-wego-input border bg-white/95 text-center font-mono text-lg font-extrabold text-ink shadow-sm transition-colors duration-150 focus:outline-none focus-visible:ring-2 sm:min-h-[56px] sm:text-xl"
                         :class="
                             verifyForm.errors.code
-                                ? 'border-danger focus:border-danger focus:ring-danger/20'
+                                ? 'border-danger bg-pastel-rose/35 focus:border-danger focus-visible:ring-danger/30'
                                 : digits[index]
-                                  ? 'border-primary bg-primary-tint/30 focus:border-primary focus:ring-primary/25'
-                                  : 'border-line focus:border-primary focus:ring-primary/25'
+                                  ? 'border-primary bg-pastel-lavender/45 focus:border-primary focus-visible:ring-primary/25'
+                                  : 'border-line hover:border-primary/45 focus:border-primary focus-visible:ring-primary/25'
                         "
                         @input="(event) => handleInput(index, event)"
                         @keydown="(event) => handleKeydown(index, event)"
@@ -337,65 +305,64 @@ const resendCode = () => {
                     />
                 </div>
 
-                <InputError
-                    class="mt-2 text-center"
-                    :message="verifyForm.errors.code"
-                />
+                <InputError class="mt-2 text-center" :message="verifyForm.errors.code" />
 
-                <div
-                    v-if="expirationInfo.hasExpiration"
-                    class="mt-3 flex items-center justify-center gap-1.5 text-xs font-medium"
-                    :class="expirationInfo.expired ? 'text-danger' : 'text-ink-soft'"
-                >
-                    <Clock class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>{{ expirationInfo.label }}</span>
+                <div v-if="expirationInfo.hasExpiration" class="mt-3 flex justify-center">
+                    <span
+                        class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-body text-xs font-semibold"
+                        :class="
+                            expirationInfo.expired
+                                ? 'border-danger/25 bg-pastel-rose text-danger'
+                                : 'border-line bg-surface text-ink-soft'
+                        "
+                    >
+                        <Clock class="h-3.5 w-3.5 shrink-0" :stroke-width="2" aria-hidden="true" />
+                        <span>{{ expirationInfo.label }}</span>
+                    </span>
                 </div>
             </div>
 
-            <button
+            <WeGoButton
                 type="submit"
+                size="lg"
+                block
+                :loading="verifyForm.processing"
                 :disabled="verifyForm.processing || !isCodeComplete"
-                class="flex w-full items-center justify-center gap-2 rounded-wego-btn bg-primary px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-55"
             >
-                <ShieldCheck class="h-4 w-4" aria-hidden="true" />
-                <span>{{ verifyForm.processing ? 'Verificando...' : 'Confirmar código' }}</span>
-            </button>
+                <span>{{ verifyForm.processing ? 'Verificando...' : 'Confirmar' }}</span>
+            </WeGoButton>
         </form>
 
-        <div class="mt-6 space-y-3 border-t border-line pt-5">
-            <div class="text-center">
-                <p class="text-xs text-ink-soft">
-                    Não recebeu o código? Verifique sua caixa de spam ou solicite o reenvio.
-                </p>
+        <div class="mt-5 space-y-2.5 border-t border-line pt-5">
+            <WeGoButton
+                type="button"
+                variant="secondary"
+                size="md"
+                block
+                :loading="resendForm.processing"
+                :disabled="remainingCooldown > 0 || resendForm.processing"
+                @click="resendCode"
+            >
+                <RefreshCw
+                    v-if="!resendForm.processing"
+                    class="h-4 w-4"
+                    :stroke-width="2"
+                    aria-hidden="true"
+                />
+                <span v-if="resendForm.processing">Reenviando...</span>
+                <span v-else-if="remainingCooldown > 0">Reenviar em {{ remainingCooldown }}s</span>
+                <span v-else>Reenviar código</span>
+            </WeGoButton>
 
-                <button
-                    type="button"
-                    :disabled="remainingCooldown > 0 || resendForm.processing"
-                    class="mt-2.5 inline-flex items-center justify-center gap-1.5 rounded-wego-btn border border-line bg-white px-4 py-2 text-xs font-semibold text-primary transition hover:border-primary/40 hover:bg-primary-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
-                    @click="resendCode"
-                >
-                    <RefreshCw
-                        class="h-3.5 w-3.5"
-                        :class="{ 'animate-spin': resendForm.processing }"
-                        aria-hidden="true"
-                    />
-                    <span v-if="resendForm.processing">Reenviando código...</span>
-                    <span v-else-if="remainingCooldown > 0">
-                        Reenviar código em {{ remainingCooldown }}s
-                    </span>
-                    <span v-else>Reenviar código de verificação</span>
-                </button>
-            </div>
-
-            <div class="flex justify-center pt-1">
+            <div class="flex justify-center">
                 <Link
                     :href="route('logout')"
                     method="post"
                     as="button"
-                    class="inline-flex items-center gap-1.5 rounded px-2 py-1 text-xs font-medium text-ink-soft transition hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                    class="inline-flex min-h-[44px] touch-manipulation items-center gap-2 rounded-xl px-3 font-body text-sm font-medium text-ink-soft transition hover:bg-pastel-rose/60 hover:text-danger focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                 >
-                    <LogOut class="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Sair e usar outro e-mail</span>
+                    <LogOut class="h-4 w-4" :stroke-width="2" aria-hidden="true" />
+                    <span>Usar outro e-mail</span>
                 </Link>
             </div>
         </div>

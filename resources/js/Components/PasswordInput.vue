@@ -1,6 +1,6 @@
 <script setup>
-import { onMounted, ref } from 'vue';
 import { Eye, EyeOff } from 'lucide-vue-next';
+import { onMounted, ref } from 'vue';
 
 const model = defineModel({
     type: String,
@@ -46,6 +46,8 @@ const props = defineProps({
     },
 });
 
+const emit = defineEmits(['enter']);
+
 const visible = ref(false);
 const input = ref(null);
 
@@ -70,7 +72,7 @@ defineExpose({
 </script>
 
 <template>
-    <div class="relative">
+    <div class="relative min-w-0">
         <input
             ref="input"
             v-model="model"
@@ -83,12 +85,13 @@ defineExpose({
             :disabled="disabled"
             :aria-invalid="hasError ? 'true' : undefined"
             :aria-describedby="ariaDescribedby"
-            class="block w-full rounded-wego-input border bg-white py-2.5 pl-3.5 pr-11 text-sm text-ink placeholder:text-ink-soft/65 shadow-sm transition focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-surface disabled:text-ink-soft"
+            class="min-h-[48px] w-full rounded-wego-input border py-2.5 pl-4 pr-14 font-body text-base text-ink placeholder:text-ink-soft/75 transition-colors duration-150 focus:outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:bg-surface disabled:opacity-70"
             :class="
                 hasError
-                    ? 'border-danger text-ink focus:border-danger focus:ring-danger/20'
-                    : 'border-line focus:border-primary focus:ring-primary/20'
+                    ? 'border-danger bg-pastel-rose/35 focus:border-danger focus-visible:ring-danger/30'
+                    : 'border-line bg-white/95 hover:border-primary/45 focus:border-primary focus:bg-white focus-visible:ring-primary/25'
             "
+            @keyup.enter="emit('enter', $event)"
         />
 
         <button
@@ -97,11 +100,11 @@ defineExpose({
             :aria-label="visible ? 'Ocultar senha' : 'Mostrar senha'"
             :aria-pressed="visible"
             :title="visible ? 'Ocultar senha' : 'Mostrar senha'"
-            class="absolute inset-y-0 right-1.5 my-auto flex h-8 w-8 items-center justify-center rounded-lg text-ink-soft transition hover:bg-primary-tint hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
+            class="absolute inset-y-0 right-1 my-auto flex min-h-[44px] min-w-[44px] touch-manipulation items-center justify-center rounded-lg text-ink-soft transition-colors duration-150 hover:bg-pastel-lavender hover:text-primary-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
             @click="toggleVisibility"
         >
-            <EyeOff v-if="visible" class="h-4 w-4" aria-hidden="true" />
-            <Eye v-else class="h-4 w-4" aria-hidden="true" />
+            <EyeOff v-if="visible" class="h-5 w-5" :stroke-width="2" aria-hidden="true" />
+            <Eye v-else class="h-5 w-5" :stroke-width="2" aria-hidden="true" />
         </button>
     </div>
 </template>

@@ -30,6 +30,7 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         $user = $request->user();
+        $primaryVehicle = $user?->vehicles()->orderBy('id')->first();
 
         return [
             ...parent::share($request),
@@ -39,6 +40,18 @@ class HandleInertiaRequests extends Middleware
                     'name' => $user->name,
                     'email' => $user->email,
                     'phone' => $user->phone,
+                    'birth_date' => $user->birth_date?->format('Y-m-d'),
+                    'gender' => $user->gender?->value,
+                    'gender_label' => $user->gender?->label(),
+                    'can_use_women_only' => $user->canUseWomenOnlyFilter(),
+                    'has_vehicle' => $primaryVehicle !== null,
+                    'vehicle' => $primaryVehicle ? [
+                        'id' => $primaryVehicle->id,
+                        'model' => $primaryVehicle->model,
+                        'plate' => $primaryVehicle->plate,
+                        'color' => $primaryVehicle->color,
+                        'default_seats' => $primaryVehicle->default_seats,
+                    ] : null,
                     'role' => $user->role?->value,
                     'role_label' => $user->role?->label(),
                     'is_admin' => $user->isAdmin(),
