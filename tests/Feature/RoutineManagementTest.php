@@ -6,6 +6,7 @@ use App\Enums\RoutineType;
 use App\Enums\UserRole;
 use App\Models\Routine;
 use App\Models\User;
+use App\Models\Vehicle;
 use App\Support\AppRoutes;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -18,6 +19,7 @@ class RoutineManagementTest extends TestCase
     public function test_user_can_create_routine_with_server_side_lgpd_masked_coordinates(): void
     {
         $user = User::factory()->create(['role' => UserRole::USER]);
+        Vehicle::factory()->for($user)->create();
 
         $response = $this->actingAs($user)->post(AppRoutes::ROUTINES_STORE, [
             'title' => 'Jardim Camburi → UFES Manhã',
@@ -65,6 +67,7 @@ class RoutineManagementTest extends TestCase
     public function test_driver_can_create_ride_with_detour_radius_km_and_view_it_serialized_in_inertia(): void
     {
         $user = User::factory()->create(['role' => UserRole::USER]);
+        Vehicle::factory()->for($user)->create();
 
         $this->actingAs($user)
             ->post(AppRoutes::ROUTINES_STORE, [
@@ -101,6 +104,7 @@ class RoutineManagementTest extends TestCase
     public function test_detour_radius_validation_rejects_negative_and_above_limit_with_pt_br_messages(): void
     {
         $user = User::factory()->create(['role' => UserRole::USER]);
+        Vehicle::factory()->for($user)->create();
 
         $basePayload = [
             'title' => 'Laranjeiras → Centro',
@@ -215,6 +219,7 @@ class RoutineManagementTest extends TestCase
     public function test_driver_routine_always_persists_zero_time_tolerance_on_create_and_update(): void
     {
         $user = User::factory()->create(['role' => UserRole::USER]);
+        Vehicle::factory()->for($user)->create();
 
         // Creating driver routine WITHOUT time_tolerance_minutes succeeds and persists 0
         $this->actingAs($user)

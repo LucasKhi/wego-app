@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\RoutineType;
+use App\Enums\UserGender;
 use App\Models\Routine;
 use App\Models\User;
 use Illuminate\Support\Collection;
@@ -29,7 +30,8 @@ class MatchingService
         Routine $sourceRoutine,
         User $viewer,
         ?float $maxOriginRadiusKm = null,
-        ?float $maxDestinationRadiusKm = null
+        ?float $maxDestinationRadiusKm = null,
+        ?bool $womenOnly = null
     ): Collection {
         $originRadius = min(
             (float) config('wego.detour.max_km', 50.0),
@@ -57,6 +59,11 @@ class MatchingService
             ->whereRaw('JSON_OVERLAPS(routines.days_of_week, CAST(? AS JSON))', [$daysJson]);
 
         if ($sourceRoutine->role_in_routine === RoutineType::PASSENGER) {
+            $applyWomenOnly = ($womenOnly ?? (bool) $sourceRoutine->women_only) && $viewer->canUseWomenOnlyFilter();
+            if ($applyWomenOnly) {
+                $query->whereHas('user', fn ($q) => $q->where('gender', UserGender::FEMALE->value));
+            }
+
             // Passenger searching for drivers: passenger's own time tolerance applies exclusively
             $passengerTolerance = max(0, (int) $sourceRoutine->time_tolerance_minutes);
             $query->whereRaw(
@@ -162,6 +169,7 @@ class MatchingService
         ?string $departureTime = null,
         ?int $timeToleranceMinutes = null,
         ?array $days = null,
+        bool $womenOnly = false,
     ): Collection {
         $cosLat = max(0.1, cos(deg2rad($originLat)));
         $latMarginExpr = '((GREATEST(COALESCE(routines.detour_radius_km, 0), 0.5) / 111.045) + 0.05)';
@@ -188,6 +196,10 @@ class MatchingService
         if ($filterDays !== null) {
             $daysJson = json_encode($filterDays, JSON_THROW_ON_ERROR);
             $query->whereRaw('JSON_OVERLAPS(routines.days_of_week, CAST(? AS JSON))', [$daysJson]);
+        }
+
+        if ($womenOnly && $viewer->canUseWomenOnlyFilter()) {
+            $query->whereHas('user', fn ($q) => $q->where('gender', UserGender::FEMALE->value));
         }
 
         $passengerMinutes = $departureTime !== null ? $this->parseMinutes($departureTime) : null;
@@ -324,6 +336,11 @@ class MatchingService
 
         if (! $driverRoutine->is_active || ! $passengerRoutine->is_active) {
             $reasons[] = 'Ambas as rotinas precisam estar ativas.';
+        }
+
+        $driverRoutine->loadMissing('user');
+        if ($passengerRoutine->women_only && $driverRoutine->user?->gender !== UserGender::FEMALE) {
+            $reasons[] = 'Esta rotina aceita apenas caronas com motoristas mulheres.';
         }
 
         $commonDays = array_values(array_intersect(

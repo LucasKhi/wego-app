@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Actions\CreateRideRequestAction;
 use App\Actions\RespondRideRequestAction;
 use App\Enums\RoutineType;
+use App\Enums\UserGender;
 use App\Enums\UserRole;
 use App\Models\Routine;
 use App\Models\User;
@@ -31,6 +32,8 @@ class DatabaseSeeder extends Seeder
                 'password' => Hash::make('Admin@WeGo2026!'),
                 'email_verified_at' => now(),
                 'phone' => '(27) 99900-0001',
+                'birth_date' => '1990-01-15',
+                'gender' => UserGender::PREFER_NOT_TO_SAY,
                 'role' => UserRole::ADMIN,
                 'organization_name' => 'WeGo Mobilidade — Administração',
                 'is_verified' => true,
@@ -47,6 +50,8 @@ class DatabaseSeeder extends Seeder
                 'password' => $password,
                 'email_verified_at' => now(),
                 'phone' => '(27) 99811-2201',
+                'birth_date' => '1998-04-12',
+                'gender' => UserGender::MALE,
                 'role' => UserRole::USER,
                 'organization_name' => 'UFES — Engenharia de Computação',
                 'is_verified' => true,
@@ -95,6 +100,8 @@ class DatabaseSeeder extends Seeder
                 'password' => $password,
                 'email_verified_at' => now(),
                 'phone' => '(27) 99722-3302',
+                'birth_date' => '1999-08-24',
+                'gender' => UserGender::FEMALE,
                 'role' => UserRole::USER,
                 'organization_name' => 'UFES — Arquitetura e Urbanismo',
                 'is_verified' => true,
@@ -133,6 +140,8 @@ class DatabaseSeeder extends Seeder
                 'password' => $password,
                 'email_verified_at' => now(),
                 'phone' => '(27) 99633-4403',
+                'birth_date' => '1992-11-03',
+                'gender' => UserGender::MALE,
                 'role' => UserRole::USER,
                 'organization_name' => 'FindesLab — Enseada do Suá',
                 'is_verified' => true,
@@ -181,6 +190,8 @@ class DatabaseSeeder extends Seeder
                 'password' => $password,
                 'email_verified_at' => now(),
                 'phone' => '(27) 99544-5504',
+                'birth_date' => '1994-06-19',
+                'gender' => UserGender::MALE,
                 'role' => UserRole::USER,
                 'organization_name' => 'Tribunal de Contas ES',
                 'is_verified' => true,
@@ -219,6 +230,8 @@ class DatabaseSeeder extends Seeder
                 'password' => $password,
                 'email_verified_at' => now(),
                 'phone' => '(27) 99455-6605',
+                'birth_date' => '1995-02-28',
+                'gender' => UserGender::FEMALE,
                 'role' => UserRole::USER,
                 'organization_name' => 'Porto de Vitória',
                 'is_verified' => true,
@@ -267,6 +280,8 @@ class DatabaseSeeder extends Seeder
                 'password' => $password,
                 'email_verified_at' => now(),
                 'phone' => '(27) 99366-7706',
+                'birth_date' => '1997-09-10',
+                'gender' => UserGender::FEMALE,
                 'role' => UserRole::USER,
                 'organization_name' => 'Prefeitura de Vitória',
                 'is_verified' => true,

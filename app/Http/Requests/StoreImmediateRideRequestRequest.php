@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Enums\DayOfWeek;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class StoreImmediateRideRequestRequest extends FormRequest
 {
@@ -33,8 +34,22 @@ class StoreImmediateRideRequestRequest extends FormRequest
             'selected_days.*' => ['required', 'distinct', Rule::enum(DayOfWeek::class)],
             'departure_time' => ['nullable', 'date_format:H:i'],
             'time_tolerance_minutes' => ['nullable', 'integer', 'min:0', 'max:120'],
+            'women_only' => ['sometimes', 'boolean'],
             'idempotency_key' => ['nullable', 'string', 'max:100'],
         ];
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator): void {
+            $user = $this->user();
+            if ($user && $this->boolean('women_only') && ! $user->canUseWomenOnlyFilter()) {
+                $validator->errors()->add(
+                    'women_only',
+                    'A opção "Apenas mulheres" está disponível apenas para usuárias e pessoas que não se identificam como homem.'
+                );
+            }
+        });
     }
 
     public function idempotencyKey(): ?string
@@ -77,6 +92,7 @@ class StoreImmediateRideRequestRequest extends FormRequest
             'time_tolerance_minutes.integer' => 'A tolerância de horário deve ser um número inteiro de minutos.',
             'time_tolerance_minutes.min' => 'A tolerância de horário deve ser de no mínimo 0 minutos.',
             'time_tolerance_minutes.max' => 'A tolerância de horário não pode exceder 120 minutos.',
+            'women_only.boolean' => 'A preferência "Apenas mulheres" deve ser verdadeiro ou falso.',
         ];
     }
 
@@ -96,6 +112,7 @@ class StoreImmediateRideRequestRequest extends FormRequest
             'selected_days' => 'dias selecionados',
             'departure_time' => 'horário de saída',
             'time_tolerance_minutes' => 'tolerância de horário',
+            'women_only' => 'apenas mulheres',
         ];
     }
 }

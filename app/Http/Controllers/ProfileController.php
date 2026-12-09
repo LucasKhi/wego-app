@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\DayOfWeek;
 use App\Enums\TripStatus;
+use App\Enums\UserGender;
 use App\Http\Requests\ProfileUpdateRequest;
 use App\Http\Requests\UpdateUserPreferencesRequest;
 use App\Models\RideTrip;
@@ -33,6 +34,7 @@ class ProfileController extends Controller
         return Inertia::render('Profile/Edit', [
             'mustVerifyEmail' => $user instanceof MustVerifyEmail,
             'status' => session('status'),
+            'genderOptions' => UserGender::options(),
             'stats' => [
                 'rating_avg' => round((float) ($user->rating_avg ?? 0), 1),
                 'trips_count' => (int) ($user->trips_count ?? 0),
@@ -51,6 +53,7 @@ class ProfileController extends Controller
         return Inertia::render('Profile/Settings', [
             'mustVerifyEmail' => $user instanceof MustVerifyEmail,
             'status' => session('status'),
+            'genderOptions' => UserGender::options(),
             'preferences' => [
                 'notify_rides' => (bool) ($user->notify_rides ?? true),
                 'quiet_weekends' => (bool) ($user->quiet_weekends ?? false),
@@ -175,15 +178,60 @@ class ProfileController extends Controller
      */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
-        $request->user()->fill($request->validated());
+        $user = $request->user();
+        $validated = $request->validated();
 
-        if ($request->user()->isDirty('email')) {
-            $request->user()->email_verified_at = null;
+        $userFields = [
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+        ];
+
+        if (array_key_exists('birth_date', $validated)) {
+            $userFields['birth_date'] = $validated['birth_date'];
         }
 
-        $request->user()->save();
+        if (array_key_exists('gender', $validated)) {
+            $userFields['gender'] = $validated['gender'];
+        }
 
-        return Redirect::route('profile.edit');
+        $user->fill($userFields);
+
+        if ($user->isDirty('email')) {
+            $user->email_verified_at = null;
+        }
+
+        $user->save();
+
+        $vehicleModel = $validated['vehicle_model'] ?? null;
+        $vehiclePlate = $validated['vehicle_plate'] ?? null;
+        $vehicleColor = $validated['vehicle_color'] ?? null;
+        $primaryVehicle = $user->vehicles()->orderBy('id')->first();
+
+        if ($vehicleModel !== null && $vehiclePlate !== null && $vehicleColor !== null) {
+            if ($primaryVehicle) {
+                $primaryVehicle->update([
+                    'model' => $vehicleModel,
+                    'plate' => $vehiclePlate,
+                    'color' => $vehicleColor,
+                ]);
+            } else {
+                $user->vehicles()->create([
+                    'model' => $vehicleModel,
+                    'plate' => $vehiclePlate,
+                    'color' => $vehicleColor,
+                    'default_seats' => 3,
+                ]);
+            }
+        } elseif (
+            $vehicleModel === null
+            && $vehiclePlate === null
+            && $vehicleColor === null
+            && $request->boolean('remove_vehicle')
+        ) {
+            $primaryVehicle?->delete();
+        }
+
+        return Redirect::route('profile.edit')->with('success', 'Dados da conta salvos com sucesso.');
     }
 
     /**

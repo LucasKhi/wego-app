@@ -45,6 +45,12 @@ class MatchController extends Controller
             ? (float) $request->input('radius_km')
             : (float) config('wego.matching.default_origin_radius_km', 5.0);
 
+        $womenOnly = $user->canUseWomenOnlyFilter() && (
+            $request->has('women_only')
+                ? $request->boolean('women_only')
+                : (bool) ($selectedRoutine?->women_only ?? false)
+        );
+
         $matches = collect();
 
         if ($selectedRoutine) {
@@ -54,6 +60,7 @@ class MatchController extends Controller
                 viewer: $user,
                 maxOriginRadiusKm: $radiusKm,
                 maxDestinationRadiusKm: $radiusKm,
+                womenOnly: $womenOnly,
             );
         }
 
@@ -63,6 +70,7 @@ class MatchController extends Controller
             )->values(),
             'selectedRoutineId' => $selectedRoutine?->id,
             'radiusKm' => $radiusKm,
+            'womenOnly' => $womenOnly,
             'matches' => $matches,
             'dayOptions' => DayOfWeek::options(),
         ]);
@@ -80,6 +88,7 @@ class MatchController extends Controller
             'time_tolerance_minutes' => ['nullable', 'integer', 'min:0', 'max:120'],
             'days' => ['nullable', 'array', 'max:7'],
             'days.*' => [Rule::enum(DayOfWeek::class)],
+            'women_only' => ['nullable', 'boolean'],
         ]);
 
         $matches = $this->matchingService->findMatchesForCoordinates(
@@ -97,6 +106,7 @@ class MatchController extends Controller
             days: isset($validated['days']) && is_array($validated['days']) && $validated['days'] !== []
                 ? array_values(array_unique($validated['days']))
                 : null,
+            womenOnly: $request->boolean('women_only') && $request->user()->canUseWomenOnlyFilter(),
         );
 
         $formatted = $matches->map(static function (array $item): array {
@@ -309,6 +319,8 @@ class MatchController extends Controller
                 return array_diff($selectedDays, $candidate->days_of_week ?? []) === [];
             });
 
+        $womenOnly = (bool) ($validated['women_only'] ?? false) && $user->canUseWomenOnlyFilter();
+
         if (! $passengerRoutine) {
             $maskedOrigin = $this->privacyMaskService->maskCoordinates(
                 $originLat,
@@ -337,7 +349,10 @@ class MatchController extends Controller
                 'detour_radius_km' => 0.0,
                 'seats' => 1,
                 'is_active' => true,
+                'women_only' => $womenOnly,
             ]);
+        } elseif ($womenOnly && ! $passengerRoutine->women_only) {
+            $passengerRoutine->update(['women_only' => true]);
         }
 
         $result = $action->execute(

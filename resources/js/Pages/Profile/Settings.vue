@@ -18,6 +18,16 @@ const props = defineProps({
         type: String,
         default: '',
     },
+    genderOptions: {
+        type: Array,
+        default: () => [
+            { value: 'female', label: 'Feminino' },
+            { value: 'male', label: 'Masculino' },
+            { value: 'non_binary', label: 'Não-binário' },
+            { value: 'prefer_not_to_say', label: 'Prefiro não informar' },
+            { value: 'other', label: 'Outro' },
+        ],
+    },
     preferences: {
         type: Object,
         default: () => ({
@@ -32,7 +42,13 @@ const page = usePage();
 const flashSuccess = computed(() => page.props.flash?.success ?? null);
 const flashError = computed(() => page.props.flash?.error ?? null);
 
-const openSection = ref(null);
+const initialSection = (() => {
+    if (typeof window === 'undefined') return null;
+    const section = new URLSearchParams(window.location.search).get('section');
+    return ['account', 'password', 'delete'].includes(section) ? section : null;
+})();
+
+const openSection = ref(initialSection);
 
 const form = useForm({
     notify_rides: Boolean(props.preferences?.notify_rides ?? true),
@@ -194,6 +210,7 @@ function toggleSection(sectionKey) {
                         <UpdateProfileInformationForm
                             :must-verify-email="mustVerifyEmail"
                             :status="status"
+                            :gender-options="genderOptions"
                         />
                     </div>
                 </div>

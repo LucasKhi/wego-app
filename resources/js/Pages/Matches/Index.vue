@@ -2,12 +2,13 @@
 import WeGoAvatar from '@/Components/DesignSystem/WeGoAvatar.vue';
 import WeGoButton from '@/Components/DesignSystem/WeGoButton.vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import {
     ArrowLeft,
     CheckCircle2,
     ChevronRight,
     Compass,
+    ShieldCheck,
     SlidersHorizontal,
     Star,
 } from 'lucide-vue-next';
@@ -26,6 +27,10 @@ const props = defineProps({
         type: Number,
         default: 5,
     },
+    womenOnly: {
+        type: Boolean,
+        default: false,
+    },
     matches: {
         type: Array,
         required: true,
@@ -36,6 +41,8 @@ const props = defineProps({
     },
 });
 
+const page = usePage();
+const canUseWomenOnly = computed(() => Boolean(page.props.auth?.user?.can_use_women_only));
 const filtersOpen = ref(false);
 const radiusOptions = [3, 5, 10, 15];
 
@@ -48,10 +55,15 @@ const selectedDepartureFormatted = computed(() => {
     return raw ? raw.replace(':', 'h') : '--h--';
 });
 
-function filterBy(routineId, radius) {
+function filterBy(routineId, radius, womenOnlyValue = props.womenOnly) {
+    const query = { routine_id: routineId, radius_km: radius };
+    if (canUseWomenOnly.value) {
+        query.women_only = womenOnlyValue ? 1 : 0;
+    }
+
     router.get(
         route('matches.index'),
-        { routine_id: routineId, radius_km: radius },
+        query,
         { preserveState: true, replace: true },
     );
 }
@@ -150,6 +162,7 @@ function avatarTone(index) {
                     <CheckCircle2 class="h-4 w-4 shrink-0" :stroke-width="2.2" aria-hidden="true" />
                     <span class="min-w-0 truncate">
                         Filtro: desvio até {{ radiusKm }} km · chegada ~{{ selectedDepartureFormatted }}
+                        <template v-if="womenOnly && canUseWomenOnly"> · apenas mulheres</template>
                     </span>
                 </div>
 
@@ -207,6 +220,39 @@ function avatarTone(index) {
                                 {{ r }} km
                             </button>
                         </div>
+                    </div>
+
+                    <div
+                        v-if="canUseWomenOnly"
+                        class="border-t border-line/70 pt-3"
+                    >
+                        <button
+                            type="button"
+                            role="switch"
+                            :aria-checked="womenOnly"
+                            @click="filterBy(selectedRoutineId, radiusKm, !womenOnly)"
+                            class="flex min-h-[44px] w-full touch-manipulation items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                            :class="
+                                womenOnly
+                                    ? 'border-primary bg-primary-tint text-primary'
+                                    : 'border-line bg-surface text-ink-soft hover:border-primary/40 hover:text-ink'
+                            "
+                        >
+                            <span class="inline-flex items-center gap-2">
+                                <ShieldCheck class="h-4 w-4 shrink-0" :stroke-width="2.1" aria-hidden="true" />
+                                <span>Apenas mulheres</span>
+                            </span>
+                            <span
+                                class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors"
+                                :class="womenOnly ? 'bg-primary' : 'bg-line'"
+                                aria-hidden="true"
+                            >
+                                <span
+                                    class="inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform"
+                                    :class="womenOnly ? 'translate-x-4' : 'translate-x-0.5'"
+                                />
+                            </span>
+                        </button>
                     </div>
                 </div>
 

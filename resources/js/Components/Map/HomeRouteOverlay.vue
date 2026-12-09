@@ -3,7 +3,7 @@ import WeGoAvatar from '@/Components/DesignSystem/WeGoAvatar.vue';
 import WeGoButton from '@/Components/DesignSystem/WeGoButton.vue';
 import WeGoInfoBanner from '@/Components/DesignSystem/WeGoInfoBanner.vue';
 import { generateIdempotencyKey } from '@/utils/idempotency';
-import { Link, router, useForm } from '@inertiajs/vue3';
+import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import L from 'leaflet';
 import {
     AlertCircle,
@@ -59,6 +59,13 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['close']);
+
+const page = usePage();
+const authUser = computed(() => page.props.auth?.user ?? null);
+const hasVehicle = computed(() => Boolean(authUser.value?.has_vehicle));
+const userVehicle = computed(() => authUser.value?.vehicle ?? null);
+const canUseWomenOnly = computed(() => Boolean(authUser.value?.can_use_women_only));
+const womenOnlyFilter = ref(false);
 
 const weekDays = [
     { value: 'mon', short: 'Seg' },
@@ -133,7 +140,12 @@ const form = useForm({
     detour_radius_km: 0,
     seats: 1,
     is_active: true,
+    women_only: false,
 });
+
+const driverMissingVehicle = computed(
+    () => form.role_in_routine === 'driver' && !hasVehicle.value,
+);
 
 const shortOriginLabel = computed(() => {
     const raw = String(currentOrigin.value?.label ?? '').trim();
@@ -430,6 +442,10 @@ async function loadMatchesPreview() {
         destination_lng: currentDestination.value.lng,
     };
 
+    if (womenOnlyFilter.value && canUseWomenOnly.value) {
+        params.women_only = 1;
+    }
+
     const url =
         typeof route === 'function' && route().has('matches.preview')
             ? route('matches.preview', params)
@@ -679,20 +695,29 @@ function syncFormRouteFields() {
     }
 }
 
+function toggleWomenOnlyFilter() {
+    if (!canUseWomenOnly.value) return;
+    womenOnlyFilter.value = !womenOnlyFilter.value;
+    loadMatchesPreview();
+}
+
 function selectRole(roleValue) {
     form.role_in_routine = roleValue;
     if (roleValue === 'driver') {
         form.seats = Math.max(1, form.seats === 1 ? 3 : form.seats);
         form.time_tolerance_minutes = 0;
+        form.women_only = false;
+        form.vehicle_id = userVehicle.value?.id ?? null;
         if (Number(form.detour_radius_km) <= 0) {
             form.detour_radius_km = 3;
         }
     } else {
         form.seats = 1;
+        form.vehicle_id = null;
         form.time_tolerance_minutes = Number(form.time_tolerance_minutes) > 0 ? form.time_tolerance_minutes : 20;
         form.detour_radius_km = 0;
     }
-    form.clearErrors('role_in_routine', 'time_tolerance_minutes', 'detour_radius_km', 'seats');
+    form.clearErrors('role_in_routine', 'time_tolerance_minutes', 'detour_radius_km', 'seats', 'vehicle_id', 'women_only');
 }
 
 function toggleDay(dayValue) {
@@ -842,6 +867,7 @@ function requestImmediateRide(match) {
             selected_days: Array.isArray(match.days_of_week) && match.days_of_week.length > 0 ? match.days_of_week : null,
             departure_time: String(match.departure_time ?? '').slice(0, 5) || null,
             time_tolerance_minutes: 20,
+            women_only: Boolean(womenOnlyFilter.value && canUseWomenOnly.value),
         },
         {
             headers: {
@@ -882,6 +908,7 @@ function handleBackButton() {
 }
 
 function submitRoutine() {
+    if (driverMissingVehicle.value) return;
     syncFormRouteFields();
     form.post(route('routines.store'), {
         preserveScroll: true,
@@ -1199,6 +1226,36 @@ onBeforeUnmount(() => {
                         </span>
                     </div>
 
+                    <div v-if="canUseWomenOnly" class="mt-3">
+                        <button
+                            type="button"
+                            role="switch"
+                            :aria-checked="womenOnlyFilter"
+                            @click="toggleWomenOnlyFilter"
+                            class="inline-flex min-h-[44px] w-full touch-manipulation items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                            :class="
+                                womenOnlyFilter
+                                    ? 'border-primary bg-primary-tint text-primary'
+                                    : 'border-line bg-surface text-ink-soft hover:border-primary/40 hover:text-ink'
+                            "
+                        >
+                            <span class="inline-flex items-center gap-2">
+                                <ShieldCheck class="h-4 w-4 shrink-0" :stroke-width="2.1" aria-hidden="true" />
+                                <span>Apenas mulheres</span>
+                            </span>
+                            <span
+                                class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors"
+                                :class="womenOnlyFilter ? 'bg-primary' : 'bg-line'"
+                                aria-hidden="true"
+                            >
+                                <span
+                                    class="inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform"
+                                    :class="womenOnlyFilter ? 'translate-x-4' : 'translate-x-0.5'"
+                                />
+                            </span>
+                        </button>
+                    </div>
+
                     <div class="mt-3.5 grid grid-cols-2 gap-2.5">
                         <button
                             type="button"
@@ -1238,6 +1295,36 @@ onBeforeUnmount(() => {
                         <span class="text-xs font-bold text-ink-soft">
                             {{ routeDistanceLabel }} · {{ routeDurationLabel }}
                         </span>
+                    </div>
+
+                    <div v-if="canUseWomenOnly" class="mb-3">
+                        <button
+                            type="button"
+                            role="switch"
+                            :aria-checked="womenOnlyFilter"
+                            @click="toggleWomenOnlyFilter"
+                            class="inline-flex min-h-[44px] w-full touch-manipulation items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                            :class="
+                                womenOnlyFilter
+                                    ? 'border-primary bg-primary-tint text-primary'
+                                    : 'border-line bg-surface text-ink-soft hover:border-primary/40 hover:text-ink'
+                            "
+                        >
+                            <span class="inline-flex items-center gap-2">
+                                <ShieldCheck class="h-4 w-4 shrink-0" :stroke-width="2.1" aria-hidden="true" />
+                                <span>Apenas mulheres</span>
+                            </span>
+                            <span
+                                class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors"
+                                :class="womenOnlyFilter ? 'bg-primary' : 'bg-line'"
+                                aria-hidden="true"
+                            >
+                                <span
+                                    class="inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform"
+                                    :class="womenOnlyFilter ? 'translate-x-4' : 'translate-x-0.5'"
+                                />
+                            </span>
+                        </button>
                     </div>
 
                     <div v-if="previewLoading" class="flex items-center justify-center gap-2 py-8 text-sm text-ink-soft">
@@ -1495,6 +1582,67 @@ onBeforeUnmount(() => {
                         </button>
                     </div>
 
+                    <!-- Driver Vehicle Requirement Notice / Registered Vehicle Chip -->
+                    <div
+                        v-if="driverMissingVehicle"
+                        role="alert"
+                        class="space-y-2.5 rounded-xl bg-pastel-butter/80 p-3.5 text-sm text-warn"
+                    >
+                        <p class="font-semibold text-ink">
+                            Cadastre os dados do seu carro antes de oferecer carona.
+                        </p>
+                        <Link
+                            :href="route('profile.settings', { section: 'account' })"
+                            class="inline-flex min-h-[44px] w-full touch-manipulation items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-primary-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                        >
+                            <Car class="h-4 w-4 shrink-0" :stroke-width="2.1" aria-hidden="true" />
+                            <span>Cadastrar meu carro</span>
+                        </Link>
+                    </div>
+
+                    <div
+                        v-else-if="form.role_in_routine === 'driver' && userVehicle"
+                        class="flex items-center gap-2.5 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-xs font-semibold text-ink"
+                    >
+                        <Car class="h-4 w-4 shrink-0 text-primary" :stroke-width="2.1" aria-hidden="true" />
+                        <span class="min-w-0 truncate">
+                            {{ userVehicle.model }} · {{ userVehicle.color }} · {{ userVehicle.plate }}
+                        </span>
+                    </div>
+
+                    <!-- Women-Only Preference Switch (Passenger only, non-male users) -->
+                    <div v-if="form.role_in_routine === 'passenger' && canUseWomenOnly">
+                        <button
+                            type="button"
+                            role="switch"
+                            :aria-checked="form.women_only"
+                            @click="form.women_only = !form.women_only"
+                            class="flex min-h-[48px] w-full touch-manipulation items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                            :class="
+                                form.women_only
+                                    ? 'border-primary bg-primary-tint/70'
+                                    : 'border-line bg-surface hover:border-primary/40'
+                            "
+                        >
+                            <span class="min-w-0">
+                                <span class="block text-sm font-bold text-ink">Apenas mulheres</span>
+                                <span class="block text-xs text-ink-soft">
+                                    Buscar apenas caronas com motoristas mulheres
+                                </span>
+                            </span>
+                            <span
+                                class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors"
+                                :class="form.women_only ? 'bg-primary' : 'bg-line'"
+                                aria-hidden="true"
+                            >
+                                <span
+                                    class="inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform"
+                                    :class="form.women_only ? 'translate-x-5' : 'translate-x-0.5'"
+                                />
+                            </span>
+                        </button>
+                    </div>
+
                     <!-- 3. Horário e detalhes -->
                     <div class="space-y-3.5">
                         <h3 class="font-display text-sm font-extrabold text-ink">
@@ -1622,7 +1770,7 @@ onBeforeUnmount(() => {
                     <!-- Primary Submit Button -->
                     <button
                         type="submit"
-                        :disabled="form.processing"
+                        :disabled="form.processing || driverMissingVehicle"
                         class="inline-flex min-h-[50px] w-full touch-manipulation items-center justify-center gap-2 rounded-xl bg-primary px-4 text-base font-bold text-white shadow-sm transition hover:bg-primary-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 active:scale-[0.985] disabled:opacity-60"
                     >
                         <Loader2

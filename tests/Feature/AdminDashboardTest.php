@@ -10,6 +10,7 @@ use App\Models\RideRequest;
 use App\Models\RideTrip;
 use App\Models\Routine;
 use App\Models\User;
+use App\Models\Vehicle;
 use App\Support\AppRoutes;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -192,6 +193,7 @@ class AdminDashboardTest extends TestCase
     public function test_same_standard_user_can_create_driver_and_passenger_routines_without_separate_accounts(): void
     {
         $user = User::factory()->create(['role' => UserRole::USER]);
+        Vehicle::factory()->for($user)->create();
 
         $this->actingAs($user)
             ->post(AppRoutes::ROUTINES_STORE, [

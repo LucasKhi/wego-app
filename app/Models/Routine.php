@@ -36,6 +36,7 @@ class Routine extends Model
         'detour_radius_km',
         'seats',
         'is_active',
+        'women_only',
     ];
 
     /**
@@ -56,6 +57,7 @@ class Routine extends Model
             'detour_radius_km' => 'float',
             'seats' => 'integer',
             'is_active' => 'boolean',
+            'women_only' => 'boolean',
         ];
     }
 
